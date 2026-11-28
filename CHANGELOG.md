@@ -8,6 +8,8 @@ For licensing, see `LICENSE.md`.
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-11-28
+
 ### Changed
 - Reconciled Release Publish with the shared human-reviewed release process; simplified draft recovery and reserved published-release repair for human judgment.
 - Simplified Paper Publication Integrity while preserving verification of published PDFs during pending releases.
@@ -179,7 +181,8 @@ For licensing, see `LICENSE.md`.
 3. Fit: Do the Lenses belong in the submission, and is the framing clear for a PLoP/PLoPCon workshop?
 
 
-[Unreleased]: https://github.com/basil-one/circle/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/basil-one/circle/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/basil-one/circle/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/basil-one/circle/compare/v0.2.2...v0.3.0
 [0.2.2]: https://github.com/basil-one/circle/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/basil-one/circle/compare/v0.2.0...v0.2.1
