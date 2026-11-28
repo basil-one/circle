@@ -10,7 +10,10 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
   assessPerformance,
-  finalizePerformanceAssessment
+  finalizePerformanceAssessment,
+  performanceMeasurementContexts,
+  resolveMeasurementContext,
+  summaryMeasurementContext
 } from './performance_policy.mjs';
 
 const apiVersion = '2022-11-28';
@@ -58,7 +61,10 @@ function getResults(summary) {
 }
 
 function isCompleteSummary(summary) {
-  if (summary?.schemaVersion !== 1 || summary.complete !== true || !Array.isArray(summary.results)) {
+  if (
+    summary?.schemaVersion !== 1 || summary.complete !== true || !Array.isArray(summary.results) ||
+    !Object.values(performanceMeasurementContexts).includes(summaryMeasurementContext(summary))
+  ) {
     return false;
   }
   const slots = new Set(summary.results.map((result) => `${result.route}\u0000${result.formFactor}`));
@@ -79,7 +85,9 @@ function isCompleteSummary(summary) {
 function referenceIsReady(reference) {
   return isCompleteSummary(reference) &&
     reference.source?.branch === 'main' &&
-    ['schedule', 'workflow_dispatch'].includes(reference.source?.eventName) &&
+    (reference.source?.eventName === 'workflow_dispatch' ||
+      (reference.source?.eventName === 'schedule' &&
+        summaryMeasurementContext(reference) === performanceMeasurementContexts.full)) &&
     Boolean(reference.source?.runUrl);
 }
 
@@ -105,6 +113,7 @@ function sameMeasurementEnvironment(current, baseline) {
     current.environment[key] === baseline.environment?.[key]
   );
   return exactMatches &&
+    summaryMeasurementContext(current) === summaryMeasurementContext(baseline) &&
     ['ruby', 'node'].every((key) => runtimeCompatibility(current, baseline, key) === 'compatible');
 }
 
@@ -130,6 +139,7 @@ function isDailyPerformanceEvidence(summary, run, workflowFile, performanceJobSu
     run.head_branch !== 'main' ||
     summary?.source?.eventName !== 'schedule' ||
     summary.source.branch !== 'main' ||
+    summaryMeasurementContext(summary) !== performanceMeasurementContexts.full ||
     String(summary.source.runId) !== String(run.id)
   ) {
     return false;
@@ -303,6 +313,9 @@ function summarizeRolling(history) {
 
 function conditionDifferences(current, baseline) {
   const differences = [];
+  if (summaryMeasurementContext(current) !== summaryMeasurementContext(baseline)) {
+    differences.push('measurement context differs');
+  }
   for (const [key, label] of Object.entries({
     runner: 'runner',
     lighthouse: 'Lighthouse',
@@ -375,7 +388,11 @@ function getHistory() {
   return undefined;
 }
 
-function buildComparison(current, reference, history) {
+function buildComparison(current, reference, dailyHistory) {
+  const measurementContext = summaryMeasurementContext(current);
+  const history = measurementContext === performanceMeasurementContexts.full
+    ? dailyHistory
+    : { status: 'unavailable', reason: 'Rolling history uses full-experience scheduled-main runs.', summaries: [], skipped: [] };
   const compatibleHistory = history.summaries.filter((summary) =>
     sameMeasurementEnvironment(current, summary)
   );
@@ -406,8 +423,10 @@ function buildComparison(current, reference, history) {
   const fixedReferenceReason = readyReference
     ? undefined
     : referenceReady
-      ? 'The reviewed fixed reference is incompatible with the current tool or runner environment.'
-      : 'The reviewed fixed reference is missing, incomplete, or lacks successful main-run provenance.';
+      ? summaryMeasurementContext(referenceReady) !== measurementContext
+        ? 'The reviewed fixed reference uses a different measurement context.'
+        : 'The reviewed fixed reference is incompatible with the current tool or runner environment.'
+      : `No complete reviewed successful main reference is available for the ${measurementContext} context.`;
   const performanceAssessment = assessPerformance(
     current.results,
     readyReference ? reference.results : [],
@@ -426,18 +445,16 @@ function buildComparison(current, reference, history) {
     '',
     '## Baseline comparison',
     '',
-    `- **Run:** ${current.source.eventName} on \`${current.source.branch ?? 'unknown'}\`; ${current.coverage.routeCount} routes × mobile/desktop × ${current.coverage.runCount} runs; tools: Lighthouse ${current.environment.lighthouse}, Chrome ${current.environment.chrome}, Node ${current.environment.node}.`,
+    `- **Run:** ${current.source.eventName} on \`${current.source.branch ?? 'unknown'}\`; ${measurementContext} context; ${current.coverage.routeCount} routes × mobile/desktop × ${current.coverage.runCount} runs; tools: Lighthouse ${current.environment.lighthouse}, Chrome ${current.environment.chrome}, Node ${current.environment.node}.`,
     `- **Fixed reference:** ${readyReference
       ? `[successful main run](${readyReference.source.runUrl})`
-      : referenceReady
-        ? 'not comparable; tool or runner versions differ from the reviewed reference'
-        : 'unavailable; no complete reviewed successful main reference is available'}.`,
+      : fixedReferenceReason.replace(/\.$/, '')}.`,
     `- **Rolling daily-main baseline:** ${comparisonHistory.status === 'unavailable'
       ? `unavailable (${historyReason})`
       : comparisonHistory.status === 'available'
         ? `${historyLimit}/${historyLimit} compatible successful daily-main runs; available`
         : `collecting (${compatibleHistory.length}/${historyLimit} compatible successful daily-main runs)`}.`,
-    '- **Environment compatibility:** runner, Lighthouse, Chrome, and Jekyll must match exactly; Ruby and Node must match by major.minor. Full versions remain in the summary artifact.',
+    '- **Environment compatibility:** context, runner, Lighthouse, Chrome, and Jekyll must match exactly; Ruby and Node must match by major.minor. Full versions remain in the summary artifact.',
     '- Rolling comparisons are descriptive only and never establish an enforcement threshold.'
   ];
   if (deltasAvailable) {
@@ -493,6 +510,7 @@ function buildComparison(current, reference, history) {
 
   const comparison = {
     schemaVersion: 1,
+    measurementContext,
     history: {
       status: comparisonHistory.status,
       availableDailySamples: compatibleHistory.length,
@@ -546,9 +564,10 @@ function buildComparison(current, reference, history) {
 }
 
 function sameMeasurementConditions(current, confirmation) {
-  return ['site', 'mobile', 'desktop', 'analyticsCollectionBlocked', 'labOnly'].every(
-    (key) => current.conditions?.[key] === confirmation.conditions?.[key]
-  );
+  return ['site', 'mobile', 'desktop', 'analyticsCollectionBlocked', 'externalAnalyticsScriptsBlocked', 'labOnly']
+    .every((key) => current.conditions?.[key] === confirmation.conditions?.[key]) &&
+    JSON.stringify(current.conditions?.analyticsBlockedUrlPatterns) ===
+      JSON.stringify(confirmation.conditions?.analyticsBlockedUrlPatterns);
 }
 
 function finalizeComparison(reportDirectory, confirmationDirectory) {
@@ -556,6 +575,14 @@ function finalizeComparison(reportDirectory, confirmationDirectory) {
   const summaryPath = join(reportDirectory, 'performance-summary.json');
   const comparison = JSON.parse(readFileSync(comparisonPath, 'utf8'));
   const current = JSON.parse(readFileSync(summaryPath, 'utf8'));
+  const measurementContext = summaryMeasurementContext(current);
+  const { measurementContext: comparisonContext = performanceMeasurementContexts.full } = comparison;
+  if (
+    !isCompleteSummary(current) || measurementContext !== resolveMeasurementContext() ||
+    comparisonContext !== measurementContext
+  ) {
+    throw new Error('Initial measurement and comparison context evidence is incomplete or inconsistent.');
+  }
   const initialPolicy = comparison.policy;
   if (!initialPolicy) {
     throw new Error('Performance policy assessment is unavailable; this safeguard cannot pass.');
@@ -571,21 +598,18 @@ function finalizeComparison(reportDirectory, confirmationDirectory) {
     } catch {
       confirmation = undefined;
     }
-    const compatible = Boolean(
-      confirmation &&
-      sameMeasurementEnvironment(current, confirmation) &&
-      sameMeasurementConditions(current, confirmation)
-    );
     const reason = !confirmation
       ? 'Required confirmation measurement did not produce a readable summary.'
-      : !sameMeasurementEnvironment(current, confirmation)
-        ? 'Confirmation measurement environment differs from the initial measurement.'
-        : !sameMeasurementConditions(current, confirmation)
-          ? 'Confirmation measurement conditions differ from the initial measurement.'
-          : 'Confirmation measurement did not include every required route/profile sample.';
+      : summaryMeasurementContext(confirmation) !== measurementContext
+        ? 'Confirmation measurement context differs from the initial measurement.'
+        : !sameMeasurementEnvironment(current, confirmation)
+          ? 'Confirmation measurement environment differs from the initial measurement.'
+          : !sameMeasurementConditions(current, confirmation)
+            ? 'Confirmation measurement conditions differ from the initial measurement.'
+            : undefined;
     comparison.policy = finalizePerformanceAssessment(initialPolicy, confirmation, {
-      compatible,
-      reason
+      compatible: reason === undefined,
+      reason: reason ?? 'Confirmation measurement did not include every required route/profile sample.'
     });
   }
   writeFileSync(comparisonPath, `${JSON.stringify(comparison, null, 2)}\n`);
@@ -657,15 +681,15 @@ async function main() {
   );
   const summaryPath = join(reportDirectory, 'performance-summary.json');
   const summary = getCurrentSummary(reportDirectory);
-  if (!summary) {
-    const line = '- Baseline comparison unavailable: measurement did not produce a complete summary; inspect the measurement step and any partial JSON artifacts.';
-    process.stdout.write(`${line}\n`);
-    return;
+  const measurementContext = resolveMeasurementContext();
+  if (!summary || summaryMeasurementContext(summary) !== measurementContext) {
+    throw new Error('Baseline comparison requires a complete summary in the selected measurement context.');
   }
 
-  const referencePath = resolve(
-    process.env.PERFORMANCE_REFERENCE_PATH ?? '.github/site-performance-reference.json'
-  );
+  const referenceFile = measurementContext === performanceMeasurementContexts.controlled
+    ? 'site-performance-reference-controlled.json'
+    : 'site-performance-reference.json';
+  const referencePath = resolve('.github', referenceFile);
   let reference;
   try {
     reference = JSON.parse(readFileSync(referencePath, 'utf8'));

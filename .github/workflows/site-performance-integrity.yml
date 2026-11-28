@@ -4,6 +4,15 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      measurement_context:
+        description: Measurement context (controlled diagnostics require main)
+        required: true
+        type: choice
+        default: full-experience
+        options:
+          - full-experience
+          - pr-controlled
   workflow_call:
     inputs:
       caller_event_name:
@@ -24,6 +33,8 @@ jobs:
     name: "Site: Performance Integrity"
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    env:
+      PERFORMANCE_CONTEXT: ${{ github.event_name == 'pull_request' && 'pr-controlled' || inputs.measurement_context || 'full-experience' }}
     steps:
       - uses: actions/checkout@v5
         id: checkout
@@ -32,7 +43,12 @@ jobs:
           fetch-depth: 0
       - name: Record checked-out revision
         id: revision
-        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$PERFORMANCE_CONTEXT" == pr-controlled && "$GITHUB_REF" != refs/heads/main ]]; then
+            echo "Controlled manual performance diagnostics require main."
+            exit 1
+          fi
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - name: Run performance classifier and history tests
         id: tests
         run: npm run test:performance-history && npm run test:performance-policy && npm run test:performance-skip && npm run test:performance-summary
@@ -69,13 +85,17 @@ jobs:
         id: dependencies
         if: steps.classify.outcome == 'failure' || steps.classify.outputs.skip_measurement != 'true'
         run: npm ci
+      - name: Verify Lighthouse CLI option parsing
+        id: cli
+        if: steps.classify.outcome == 'failure' || steps.classify.outputs.skip_measurement != 'true'
+        run: npm run test:performance-cli
       - name: Install Chromium
         id: chromium
         if: steps.classify.outcome == 'failure' || steps.classify.outputs.skip_measurement != 'true'
         run: npx playwright install --with-deps --no-shell chromium
       - name: Load prior daily-main summaries
         id: history
-        if: steps.classify.outcome == 'failure' || steps.classify.outputs.skip_measurement != 'true'
+        if: env.PERFORMANCE_CONTEXT == 'full-experience'
         run: node scripts/site/compare_performance.mjs --load-history
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -100,9 +120,6 @@ jobs:
         env:
           PERFORMANCE_REPORT_DIR: ${{ runner.temp }}/performance-reports
           PERFORMANCE_HISTORY_PATH: ${{ runner.temp }}/performance-history.json
-          PERFORMANCE_REFERENCE_PATH: .github/site-performance-reference.json
-          PERFORMANCE_EVENT_NAME: ${{ inputs.caller_event_name || github.event_name }}
-          PERFORMANCE_SOURCE_BRANCH: ${{ github.head_ref || github.ref_name }}
       - name: Confirm initially violating route profiles
         id: confirmation
         if: always() && (steps.classify.outcome == 'failure' || steps.classify.outputs.skip_measurement != 'true') && steps.measure.outcome == 'success' && steps.comparison.outputs.confirmation_required == 'true'
@@ -189,6 +206,7 @@ jobs:
           STEP_NODE: ${{ steps.node.outcome }}
           STEP_BUILD: ${{ steps.build.outcome }}
           STEP_DEPENDENCIES: ${{ steps.dependencies.outcome }}
+          STEP_CLI: ${{ steps.cli.outcome }}
           STEP_CHROMIUM: ${{ steps.chromium.outcome }}
           STEP_HISTORY: ${{ steps.history.outcome }}
           STEP_MEASURE: ${{ steps.measure.outcome }}

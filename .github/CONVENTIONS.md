@@ -31,9 +31,11 @@ Site Publish validates and deploys a same-run Pages artifact. Dependency Securit
 
 Site Link Integrity reports uncertain external responses as nonblocking advisories; known defects retain failure precedence.
 
-Site Performance Integrity measures four representative routes on mobile and desktop using three-run Lighthouse medians. Confirm initial violations with three new measurements per affected route/profile; incomplete confirmation is not a pass. The executable policy defines absolute budgets and substantial deterioration criteria.
+Site Performance Integrity measures four representative routes on mobile and desktop using three-run Lighthouse medians. Confirm initial violations with three new measurements per affected route/profile; incomplete confirmation is not a pass. The executable policy defines absolute budgets and substantial deterioration criteria. PRs skip only prose or editorial metadata edits to existing move and lens pages; retain the missing-route diagnostic.
 
-Maintain the reviewed fixed reference in [site-performance-reference.json](site-performance-reference.json) using complete, successful, compatible main evidence. Rolling history is informational and uses successful scheduled-main runs. Retain compatible historical readers.
+Pull requests use `pr-controlled`, excluding external analytics execution; Pulse and ordinary manual runs use `full-experience`. Both block analytics collection. Compare only compatible contexts; historical summaries without a context are full-experience evidence. Rolling history is informational and uses successful scheduled-main runs.
+
+Maintain reviewed fixed references in [site-performance-reference.json](site-performance-reference.json) (full experience) and `.github/site-performance-reference-controlled.json` (controlled). Capture controlled evidence by dispatching **Site: Performance Integrity** from `main` with `measurement_context: pr-controlled`; review the complete successful `performance-summary` artifact before updating the reference. Without a compatible reference, absolute budgets remain active.
 
 Paper Preview builds only for review; Paper Publication Integrity is read-only. Paper validators build independently rather than sharing generated PDFs.
 
@@ -42,9 +44,10 @@ Paper Preview builds only for review; Paper Publication Integrity is read-only. 
 - `npm run test:quality-pulse` — Pulse outcomes, orchestration, and dependency posture.
 - `npm run test:coherence-integrity` — capability inventory/order, workflow IDs, repository boundaries, script/test placement, reference traceability, and negative fixtures.
 - `npm run test:required-checks` — required workflow triggers/jobs and Site and Release publication contracts.
+- `python3 -m unittest discover -s tests/site -p 'test_*.py' -v` — Site link and SEO tests.
 - `python3 -m unittest discover -s tests/paper -p 'test_*.py' -v` — Paper contracts and validator tests. The PDF link tests need the hash-locked dependency in `scripts/paper/requirements-links.txt` and Poppler's `pdftotext`, as in Paper Link Integrity.
 - `python3 -m unittest discover -s tests/orchestration -p 'test_release_publish.py' -v` — release publication orchestration tests.
-- `npm run test:performance-history`, `npm run test:performance-policy`, `npm run test:performance-skip`, and `npm run test:performance-summary` — focused Site Performance checks.
+- `npm run test:performance-history`, `npm run test:performance-policy`, `npm run test:performance-skip`, and `npm run test:performance-summary` — focused Site Performance checks; run `npm run test:performance-cli` after `npm ci` to verify Lighthouse option parsing.
 - `npm run test:rendering-summary` — rendering evidence and coverage reporting.
 - `npm run test:site-routes` — generated-route discovery. The browser suite needs a built `_site` and the installed Playwright browser.
 - `bundle exec jekyll build --trace` — production site build.

@@ -5,7 +5,11 @@ import {
   performanceRoutes,
   performanceRunCount
 } from './routes.js';
-import { formatPerformanceValue } from './performance_policy.mjs';
+import {
+  formatPerformanceValue,
+  performanceMeasurementContexts,
+  summaryMeasurementContext
+} from './performance_policy.mjs';
 
 const metrics = [
   ['first-contentful-paint', 'FCP'],
@@ -71,6 +75,7 @@ function failedStepNames(inputs) {
     node: 'Node setup',
     build: 'site build',
     dependencies: 'browser test dependency installation',
+    cli: 'Lighthouse CLI option verification',
     chromium: 'Chromium installation',
     history: 'daily-main history lookup',
     measure: 'Lighthouse measurement',
@@ -118,6 +123,8 @@ function baselineLines(comparison) {
   ];
   if (comparison.deltasAvailable) {
     lines.push('- Rolling deltas are descriptive only; they are not enforcement thresholds.');
+  } else if (comparison.measurementContext === performanceMeasurementContexts.controlled) {
+    lines.push('- No compatible fixed comparison is available. Absolute budgets remain active.');
   } else if (history.status === 'unavailable') {
     lines.push('- No comparison/deltas available; inspect the history lookup details below and rerun when access is restored.');
   } else {
@@ -185,12 +192,16 @@ function technicalDetails(summary, comparison, inputs) {
   if (summary) {
     const env = summary.environment ?? {};
     const conditions = summary.conditions ?? {};
+    const patterns = Array.isArray(conditions.analyticsBlockedUrlPatterns)
+      ? conditions.analyticsBlockedUrlPatterns.join(', ')
+      : 'unavailable';
     lines.push(
       '',
       '### Environment and conditions',
       '',
       `- Lighthouse ${env.lighthouse ?? 'unknown'}; ${env.chrome ?? 'Chrome version unknown'}; Node ${env.node ?? 'unknown'}; ${env.ruby ?? 'Ruby version unknown'}; ${env.jekyll ?? 'Jekyll version unknown'}; runner ${env.runner ?? 'unknown'}.`,
       `- ${conditions.site ?? 'Site build conditions unavailable'}; mobile: ${conditions.mobile ?? 'unknown'}; desktop: ${conditions.desktop ?? 'unknown'}; Analytics collection blocked: ${conditions.analyticsCollectionBlocked === true ? 'yes' : 'unknown'}; lab-only: ${conditions.labOnly === true ? 'yes' : 'unknown'}.`,
+      `- External analytics execution blocked: ${conditions.externalAnalyticsScriptsBlocked === true ? 'yes' : conditions.externalAnalyticsScriptsBlocked === false ? 'no' : 'unknown'}. Analytics URL patterns: ${patterns}.`,
       `- Captured: ${summary.capturedAt ?? 'unknown'}; source SHA: \`${summary.source?.sha ?? 'unknown'}\`; source run: ${summary.source?.runUrl ?? 'not available'}.`,
       `- Timing: ${Number.isFinite(summary.timing?.measurementSeconds) ? `${summary.timing.measurementSeconds.toFixed(1)} seconds for measurement` : 'measurement duration unavailable'}; total Actions duration is shown in the run overview.`
     );
@@ -234,7 +245,7 @@ function technicalDetails(summary, comparison, inputs) {
     }
   }
   const diagnostic = diagnosticStatus(inputs);
-  lines.push('', `- Controlled missing-route diagnostic: ${diagnostic}.`);
+  lines.push('', `- Missing-route diagnostic: ${diagnostic}.`);
   const failures = failedStepNames(inputs);
   if (failures.length) lines.push(`- Failed operation(s): ${failures.join(', ')}.`);
   lines.push('', '</details>');
@@ -297,15 +308,16 @@ function renderPerformanceSummary(inputs) {
       '- Classification evidence: pull-request prose-only classifier **passed**; Lighthouse steps were intentionally skipped.',
       `- Reason: ${inputs.skip.reason ?? 'all changed files are existing move/lens text-only Markdown edits'}.`,
       `- Changed paths (${inputs.skip.paths?.length ?? 0}): ${inputs.skip.paths?.length ? inputs.skip.paths.map((path) => `\`${path}\``).join(', ') : 'none reported'}.`,
+      `- Selected measurement context: **${inputs.measurementContext ?? 'unknown'}**.`,
       '- Lighthouse samples collected: **0**.',
       '- No metrics, baseline comparison, or artifacts were produced.',
-      '- Next step: the next daily `main` run performs the full post-merge measurement.'
+      '- Next step: the next daily `main` run measures the full experience.'
     );
     return lines.join('\n');
   }
 
   const complete =
-    measure === 'success' && completeMeasurementEvidence(summary);
+    measure === 'success' && completeMeasurementEvidence(summary, inputs.measurementContext);
   const measurementFailed = measure === 'failure';
   const statusText = complete
     ? `**Measurement completed — 24/24 Lighthouse samples${job === 'failure' ? '; a later workflow operation failed' : ''}**`
@@ -316,10 +328,13 @@ function renderPerformanceSummary(inputs) {
     statusText,
     '',
     complete
-    ? '- Measurements were collected using controlled Lighthouse tests, not actual visitors. Absolute budgets and substantial deterioration against a compatible reviewed reference are enforced after confirmation; rolling comparisons are informational.'
+    ? '- Measurements are from Lighthouse lab runs. Absolute budgets and substantial deterioration against a compatible reviewed reference are enforced after confirmation; rolling comparisons are informational.'
     : '- No complete measurement is reported. Any partial output is not treated as complete; the safeguard cannot pass without complete measurement and required confirmation evidence.',
     `- Run: \`${inputs.eventName ?? 'unknown'}\` on ref \`${inputs.ref ?? 'unknown'}\`; job status: ${job}.`
   );
+  const measurementContext = inputs.measurementContext ??
+    (summary ? summaryMeasurementContext(summary) : 'unknown');
+  lines.push(`- Measurement context: **${measurementContext}**.`);
   if (complete) {
     lines.push(`- Coverage: ${summary.coverage.routeCount} generated routes × mobile/desktop × ${summary.coverage.runCount} runs.`);
     if (Number.isFinite(summary.timing?.measurementSeconds)) {
@@ -345,7 +360,7 @@ function renderPerformanceSummary(inputs) {
   }
 
   lines.push('', '## Evidence', '');
-  lines.push(`- Controlled missing-route diagnostic: **${diagnosticStatus(inputs)}**.`);
+  lines.push(`- Missing-route diagnostic: **${diagnosticStatus(inputs)}**.`);
   if (inputs.reports?.outcome === 'success' && inputs.reports.url) {
     lines.push(`- [Raw Lighthouse reports](${inputs.reports.url}) — 14-day retention.`);
   } else {
@@ -369,7 +384,8 @@ function renderPerformanceSummary(inputs) {
   return lines.join('\n');
 }
 
-function completeMeasurementEvidence(summary) {
+function completeMeasurementEvidence(summary, expectedContext) {
+  const context = summaryMeasurementContext(summary);
   const expectedProfiles = new Set(
     performanceRoutes.flatMap((route) =>
       formFactors.map((formFactor) => `${route}\u0000${formFactor}`)
@@ -378,6 +394,8 @@ function completeMeasurementEvidence(summary) {
   const results = summary?.results;
   if (
     summary?.complete !== true ||
+    !Object.values(performanceMeasurementContexts).includes(context) ||
+    (expectedContext !== undefined && context !== expectedContext) ||
     summary.coverage?.routeCount !== performanceRoutes.length ||
     summary.coverage?.runCount !== performanceRunCount ||
     summary.coverage?.measurementCount !==
@@ -421,8 +439,10 @@ function performanceMeasurementExitCode(inputs) {
   if (inputs.skip?.measurement === true) {
     return isClassifiedSkip(inputs) ? 0 : 1;
   }
+  const { measurementContext = performanceMeasurementContexts.full } = inputs.comparison ?? {};
   return statusOf(inputs, 'measure') === 'success' &&
-    completeMeasurementEvidence(inputs.summary) &&
+    completeMeasurementEvidence(inputs.summary, inputs.measurementContext) &&
+    summaryMeasurementContext(inputs.summary) === measurementContext &&
     statusOf(inputs, 'comparison') === 'success' &&
     statusOf(inputs, 'evaluation') === 'success' &&
     inputs.comparison?.policy?.status === 'passed'
@@ -446,6 +466,7 @@ function main() {
     jobStatus: process.env.JOB_STATUS,
     sourceSha: process.env.SOURCE_SHA,
     eventName: process.env.TRIGGER_NAME,
+    measurementContext: process.env.PERFORMANCE_CONTEXT,
     ref: process.env.TRIGGER_REF,
     runUrl: process.env.RUN_URL,
     skip: {
@@ -464,7 +485,7 @@ function main() {
       hasComparison: Boolean(comparison)
     },
     steps: Object.fromEntries([
-      'tests', 'classify', 'ruby', 'node', 'build', 'dependencies', 'chromium',
+      'tests', 'classify', 'ruby', 'node', 'build', 'dependencies', 'cli', 'chromium',
       'history', 'measure', 'comparison', 'confirmation', 'evaluation',
       'diagnostic', 'reports', 'confirmation_reports', 'summary'
     ].map((key) => [key, process.env[`STEP_${key.toUpperCase()}`]]))
