@@ -186,7 +186,7 @@ function classifyFile(file, baseSha, headSha, cwd) {
 
 function classifyChanges({ baseSha, headSha, eventName, cwd = process.cwd() }) {
   if (eventName !== 'pull_request') {
-    return { skip: false, reason: `${eventName} runs always perform the full baseline`, paths: [] };
+    return { skip: false, reason: `${eventName} runs always measure every route and profile`, paths: [] };
   }
   if (!baseSha || !headSha || !/^[0-9a-f]{40}$/i.test(baseSha) || !/^[0-9a-f]{40}$/i.test(headSha)) {
     return { skip: false, reason: 'complete pull request base/head revisions are unavailable', paths: [] };

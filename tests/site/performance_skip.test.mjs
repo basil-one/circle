@@ -184,7 +184,7 @@ test('runs the full baseline when the complete PR diff cannot be determined', ()
   assert.match(result.reason, /could not determine the complete pull request diff/);
 });
 
-test('scheduled and manual runs always perform the full baseline', () => {
+test('scheduled and manual runs always measure every route and profile', () => {
   for (const eventName of ['schedule', 'workflow_dispatch']) {
     const result = scenario({
       base: { '_moves/establish.md': collectionDocument('moves', 'establish') },
@@ -192,6 +192,6 @@ test('scheduled and manual runs always perform the full baseline', () => {
       eventName
     });
     assert.equal(result.skip, false);
-    assert.match(result.reason, /always perform the full baseline/);
+    assert.match(result.reason, /always measure every route and profile/);
   }
 });

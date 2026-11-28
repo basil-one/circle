@@ -1,4 +1,8 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import test from 'node:test';
 import {
   buildComparison,
@@ -21,7 +25,8 @@ function makeSummary({
   branch = 'main',
   lcp = 1_000,
   capturedAt = '2026-11-16T00:00:00.000Z',
-  reviewAssessment
+  reviewAssessment,
+  measurementContext
 } = {}) {
   const routes = ['/', '/moves/', '/lenses/', '/method/'];
   return {
@@ -54,6 +59,7 @@ function makeSummary({
       successful: 8,
       medianTransferBytes: 180_000
     }],
+    conditions: { measurementContext },
     reviewAssessment,
     results: routes.flatMap((route) =>
       ['mobile', 'desktop'].map((formFactor) => ({
@@ -98,6 +104,8 @@ test('requires a complete four-route, three-run summary', () => {
   assert.equal(referenceIsReady(summary), true);
   assert.equal(isCompleteSummary({ ...summary, coverage: { ...summary.coverage, measurementCount: 8 } }), false);
   assert.equal(referenceIsReady(makeSummary({ eventName: 'pull_request', branch: 'copilot/change' })), false);
+  assert.equal(referenceIsReady(makeSummary({ measurementContext: 'pr-controlled' })), false);
+  assert.equal(isCompleteSummary(makeSummary({ measurementContext: 'unknown' })), false);
 });
 
 test('reports unavailable fixed and rolling baselines without fabricating deltas', () => {
@@ -109,7 +117,7 @@ test('reports unavailable fixed and rolling baselines without fabricating deltas
   );
   const report = lines.join('\n');
 
-  assert.match(report, /\*\*Fixed reference:\*\* not comparable; tool or runner versions differ from the reviewed reference|Fixed reference:\*\* unavailable; no complete reviewed successful main reference is available/);
+  assert.match(report, /Fixed reference:\*\* No complete reviewed successful main reference is available for the full-experience context/);
   assert.match(report, /\*\*Rolling daily-main baseline:\*\* collecting \(0\/28 compatible successful daily-main runs\)/);
   assert.match(report, /No comparison\/deltas available yet/);
   assert.doesNotMatch(report, /^\| `\//m);
@@ -286,6 +294,10 @@ test('preserves legacy scheduled and new orchestrated Lighthouse history provena
     false
   );
   assert.equal(
+    isDailyPerformanceEvidence(makeSummary({ measurementContext: 'pr-controlled' }), legacyRun, 'quality-pulse.yml', true),
+    false
+  );
+  assert.equal(
     isDailyPerformanceEvidence(summary, legacyRun, 'quality-pulse.yml', false),
     false
   );
@@ -425,4 +437,106 @@ test('does not compare with history collected under different tools', () => {
   assert.match(lines.join('\n'), /0\/28 compatible successful daily-main runs\)/);
   assert.equal(comparison.history.provenance.length, 0);
   assert.equal(comparison.comparisons[0].rollingBaseline, null);
+});
+
+test('uses historical context-less evidence only as full-experience', () => {
+  const legacy = makeSummary({ lcp: 700 });
+  const history = makeHistory(Array.from({ length: 28 }, () => legacy));
+  const full = makeSummary({ measurementContext: 'full-experience' });
+  const controlled = makeSummary({ eventName: 'pull_request', measurementContext: 'pr-controlled', lcp: 1_600 });
+
+  const fullResult = buildComparison(full, legacy, history).comparison;
+  assert.equal(fullResult.measurementContext, 'full-experience');
+  assert.equal(fullResult.fixedReference.available, true);
+  assert.equal(fullResult.history.availableDailySamples, 28);
+  assert.ok(fullResult.comparisons.every(({ rollingSampleCount }) => rollingSampleCount === 28));
+
+  const controlResult = buildComparison(controlled, legacy, history).comparison;
+  assert.equal(controlResult.measurementContext, 'pr-controlled');
+  assert.equal(controlResult.fixedReference.available, false);
+  assert.match(controlResult.fixedReference.reason, /different measurement context/);
+  assert.ok(controlResult.conditions.includes('measurement context differs'));
+  assert.equal(controlResult.history.availableDailySamples, 0);
+  assert.equal(controlResult.deltasAvailable, false);
+  assert.ok(controlResult.policy.initialViolations.length > 0);
+  assert.ok(controlResult.policy.initialViolations.every(({ criterion }) => criterion === 'absolute'));
+
+  const controlledMain = makeSummary({ measurementContext: 'pr-controlled', eventName: 'workflow_dispatch' });
+  assert.equal(buildComparison(full, controlledMain, makeHistory([])).comparison.fixedReference.available, false);
+  assert.equal(buildComparison(controlled, controlledMain, history).comparison.fixedReference.available, true);
+  assert.equal(buildComparison(full, legacy, makeHistory([controlledMain, legacy])).comparison.history.availableDailySamples, 1);
+});
+
+test('selects the context-specific fixed file and rejects cross-context confirmation on the CLI', () => {
+  const script = resolve('scripts/site/compare_performance.mjs');
+  const directory = mkdtempSync(join(tmpdir(), 'circle-performance-context-'));
+  try {
+    const control = 'pr-controlled';
+    const initial = makeSummary({ measurementContext: control, eventName: 'pull_request' });
+    initial.results[0].values['largest-contentful-paint'] = 3_010;
+    const target = initial.results[0];
+    const confirmation = {
+      ...initial,
+      coverage: { runCount: 3, routeProfiles: 1, measurementCount: 3 },
+      results: [{
+        ...target,
+        values: { ...target.values, 'largest-contentful-paint': 900 }
+      }]
+    };
+    const reportDir = join(directory, 'initial');
+    const confirmationDir = join(directory, 'confirmation');
+    for (const path of ['.github', 'initial', 'confirmation']) mkdirSync(join(directory, path));
+
+    const writeJson = (path, data) => writeFileSync(join(directory, path), JSON.stringify(data));
+    const compare = (context, ...flags) => spawnSync(process.execPath, [script, ...flags], {
+      cwd: directory,
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        PERFORMANCE_CONTEXT: context,
+        PERFORMANCE_REPORT_DIR: reportDir,
+        PERFORMANCE_CONFIRMATION_REPORT_DIR: confirmationDir
+      }
+    });
+    const readComparison = () => JSON.parse(readFileSync(join(reportDir, 'performance-comparison.json'), 'utf8'));
+
+    writeJson('.github/site-performance-reference.json', makeSummary({ lcp: 750 }));
+    writeJson('initial/performance-summary.json', initial);
+    const missing = compare(control);
+    assert.equal(missing.status, 0, missing.stderr);
+    assert.match(readComparison().fixedReference.reason, /pr-controlled context/);
+    assert.equal(readComparison().policy.status, 'confirmation-required');
+
+    writeJson('.github/site-performance-reference-controlled.json', makeSummary({
+      eventName: 'workflow_dispatch', measurementContext: control, lcp: 900
+    }));
+    const controlled = compare(control);
+    assert.equal(controlled.status, 0, controlled.stderr);
+    assert.equal(readComparison().comparisons[0].fixedReference['largest-contentful-paint'], 900);
+    const wrongContext = compare('full-experience');
+    assert.equal(wrongContext.status, 1);
+    assert.match(wrongContext.stderr, /selected measurement context/);
+
+    writeJson('confirmation/performance-summary.json', {
+      ...confirmation,
+      conditions: { measurementContext: 'full-experience' }
+    });
+    const rejected = compare(control, '--finalize');
+    assert.equal(rejected.status, 1, rejected.stderr);
+    assert.match(readComparison().policy.confirmationReason, /context differs/);
+
+    writeJson('confirmation/performance-summary.json', confirmation);
+    const confirmed = compare(control, '--finalize');
+    assert.equal(confirmed.status, 0, confirmed.stderr);
+    assert.equal(readComparison().policy.status, 'passed');
+
+    writeJson('initial/performance-summary.json', makeSummary({
+      eventName: 'workflow_dispatch', measurementContext: 'full-experience'
+    }));
+    const full = compare('full-experience');
+    assert.equal(full.status, 0, full.stderr);
+    assert.equal(readComparison().comparisons[0].fixedReference['largest-contentful-paint'], 750);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });

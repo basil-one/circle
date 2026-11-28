@@ -131,7 +131,7 @@ test('puts completed outcome first and summarizes representative LCP/TBT by page
   assert.match(report, /^# Site: Performance Integrity\n\n- Checked-out revision: `abc123`\.\n\n\*\*Measurement completed — 24\/24 Lighthouse samples\*\*/);
   assert.match(
     report,
-    /Measurements were collected using controlled Lighthouse tests, not actual visitors\. Absolute budgets and substantial deterioration against a compatible reviewed reference are enforced after confirmation; rolling comparisons are informational\./
+    /Measurements are from Lighthouse lab runs\. Absolute budgets and substantial deterioration against a compatible reviewed reference are enforced after confirmation; rolling comparisons are informational\./
   );
   assert.match(report, /\| Home \| 1\.23 s \| 567 ms \| 89 ms \|/);
   assert.match(report, /\| Moves \|/);
@@ -432,4 +432,29 @@ test('reports measurement failure and incomplete setup without fabricated counts
   assert.match(report, /performance tests failed/);
   assert.doesNotMatch(report, /24\/24 Lighthouse samples/);
   assert.doesNotMatch(report, /artifacts\/[12]/);
+});
+
+test('reports the controlled context and fails conflicting context evidence', () => {
+  const summary = makeSummary();
+  Object.assign(summary.conditions, {
+    measurementContext: 'pr-controlled',
+    analyticsBlockedUrlPatterns: ['*googletagmanager.com/*'],
+    externalAnalyticsScriptsBlocked: true
+  });
+  const comparison = {
+    ...makeComparison({ available: false, historyStatus: 'unavailable' }),
+    measurementContext: 'pr-controlled'
+  };
+  const inputs = makeInputs({ summary, comparison, measurementContext: 'pr-controlled' });
+  const report = renderPerformanceSummary(inputs);
+  assert.match(report, /Measurement context: \*\*pr-controlled\*\*/);
+  assert.match(report, /External analytics execution blocked: yes/);
+  assert.match(report, /Analytics URL patterns: .*googletagmanager\.com/);
+  assert.match(report, /Absolute budgets remain active/);
+  assert.equal(performanceMeasurementExitCode(inputs), 0);
+  assert.equal(performanceMeasurementExitCode({ ...inputs, measurementContext: 'full-experience' }), 1);
+  assert.equal(performanceMeasurementExitCode({
+    ...inputs,
+    comparison: { ...comparison, measurementContext: 'full-experience' }
+  }), 1);
 });

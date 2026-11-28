@@ -95,6 +95,13 @@ test('Performance Integrity confirms only affected profiles and enforces the fin
     'utf8'
   );
   assert.match(performance, /name: "Site: Performance Integrity"/);
+  assert.match(performance, /workflow_dispatch:\n    inputs:\n      measurement_context:[\s\S]*?default: full-experience\n        options:\n          - full-experience\n          - pr-controlled/);
+  assert.doesNotMatch(performance.split('  workflow_call:')[1].split('\npermissions:')[0], /measurement_context:/);
+  assert.match(performance, /    env:\n      PERFORMANCE_CONTEXT: \$\{\{ github.event_name == 'pull_request' && 'pr-controlled' \|\| inputs.measurement_context \|\| 'full-experience' \}\}/);
+  assert.equal([...performance.matchAll(/PERFORMANCE_CONTEXT:/g)].length, 1);
+  assert.match(performance, /"\$GITHUB_EVENT_NAME" == workflow_dispatch && "\$PERFORMANCE_CONTEXT" == pr-controlled && "\$GITHUB_REF" != refs\/heads\/main/);
+  assert.match(performance, /id: history\n        if: env.PERFORMANCE_CONTEXT == 'full-experience'/);
+  assert.match(performance, /run: npm run test:performance-cli/);
   assert.match(performance, /id: comparison[\s\S]*confirmation_required/);
   assert.match(performance, /name: Confirm initially violating route profiles/);
   assert.match(performance, /PERFORMANCE_PROFILES_JSON: \$\{\{ steps\.comparison\.outputs\.confirmation_profiles \}\}/);

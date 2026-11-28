@@ -530,6 +530,10 @@ test('prior trends are dated, while non-successful performance evidence has no d
 
 test('performance comparison artifact schema is checked before rendering', () => {
   assert.equal(isPerformanceComparison(performanceComparison), true);
+  assert.equal(isPerformanceComparison({ ...performanceComparison, measurementContext: 'full-experience' }), true);
+  for (const measurementContext of ['pr-controlled', 'unknown']) {
+    assert.equal(isPerformanceComparison({ ...performanceComparison, measurementContext }), false);
+  }
   assert.equal(isPerformanceComparison({ schemaVersion: 1, comparisons: [] }), false);
   assert.equal(isPerformanceComparison({ ...performanceComparison, schemaVersion: 2 }), false);
 });
@@ -743,6 +747,7 @@ test('orchestrated Pulse reports same-cycle job results and requires valid evide
   const performanceSummary = {
     complete: true,
     capturedAt: `${date}T06:30:00.000Z`,
+    conditions: { measurementContext: 'full-experience' },
     source: { eventName: 'schedule', branch: 'main', runId }
   };
   const fetchImpl = async (url) => {
@@ -765,7 +770,9 @@ test('orchestrated Pulse reports same-cycle job results and requires valid evide
     throw new Error(`Unexpected request: ${parsed.pathname}`);
   };
   const unzipImpl = (_command, args) => {
-    if (args.at(-1) === 'performance-comparison.json') return JSON.stringify(performanceComparison);
+    if (args.at(-1) === 'performance-comparison.json') {
+      return JSON.stringify({ ...performanceComparison, measurementContext: 'full-experience' });
+    }
     if (args.at(-1) === 'performance-summary.json') return JSON.stringify(performanceSummary);
     if (args.at(-1) === 'dependency-posture.json') {
       return JSON.stringify({ status: 'passed', detail: 'No open medium-or-higher alerts' });
@@ -775,7 +782,7 @@ test('orchestrated Pulse reports same-cycle job results and requires valid evide
     }
     throw new Error(`Unexpected artifact file: ${args.at(-1)}`);
   };
-  const pulse = await buildOrchestratedPulse({
+  const options = {
     apiUrl: 'https://api.github.com',
     repository: 'basil-one/circle',
     token: 'test-token',
@@ -787,7 +794,8 @@ test('orchestrated Pulse reports same-cycle job results and requires valid evide
     generatedAt: `${date}T06:40:00Z`,
     fetchImpl,
     unzipImpl
-  });
+  };
+  const pulse = await buildOrchestratedPulse(options);
 
   assert.equal(pulse.successful, true);
   assert.match(pulse.markdown, /All 13 dimensions passed in this cycle/);
@@ -823,38 +831,12 @@ test('orchestrated Pulse reports same-cycle job results and requires valid evide
   ]);
 
   performanceSummary.source.eventName = 'workflow_dispatch';
-  const manualPulse = await buildOrchestratedPulse({
-    apiUrl: 'https://api.github.com',
-    repository: 'basil-one/circle',
-    token: 'test-token',
-    needs,
-    runId,
-    runUrl,
-    eventName: 'workflow_dispatch',
-    validatorRevision: 'b'.repeat(40),
-    date,
-    generatedAt: `${date}T06:40:00Z`,
-    fetchImpl,
-    unzipImpl
-  });
+  const manualPulse = await buildOrchestratedPulse({ ...options, eventName: 'workflow_dispatch' });
   assert.equal(manualPulse.successful, true);
   assert.match(manualPulse.markdown, /manually dispatched cycle/);
 
   needs['site-link-integrity'].outputs.status = 'advisory';
-  const siteLinkAdvisory = await buildOrchestratedPulse({
-    apiUrl: 'https://api.github.com',
-    repository: 'basil-one/circle',
-    token: 'test-token',
-    needs,
-    runId,
-    runUrl,
-    eventName: 'workflow_dispatch',
-    validatorRevision: 'b'.repeat(40),
-    date,
-    generatedAt: `${date}T06:40:00Z`,
-    fetchImpl,
-    unzipImpl
-  });
+  const siteLinkAdvisory = await buildOrchestratedPulse({ ...options, eventName: 'workflow_dispatch' });
   assert.equal(siteLinkAdvisory.successful, true);
   assert.match(siteLinkAdvisory.markdown, /Cycle successful with advisories — 1 of 13 dimensions/);
   assert.match(siteLinkAdvisory.markdown, /\| Site: Link Integrity \| Advisory \|/);
@@ -915,6 +897,13 @@ test('orchestrated Pulse reports same-cycle job results and requires valid evide
   assert.match(advisoryPulse.markdown, /\| Paper: Content Integrity \| Unknown outcome \|/);
   assert.match(advisoryPulse.markdown, /External source timed out; retry/);
   assert.doesNotMatch(advisoryPulse.markdown, /Cycle successful with advisories|All 13 dimensions passed/);
+
+  needs['paper-content-integrity'].outputs.status = 'success';
+  performanceSummary.conditions.measurementContext = 'pr-controlled';
+  const rejected = await buildOrchestratedPulse({ ...options, eventName: 'workflow_dispatch' });
+  assert.equal(rejected.successful, false);
+  assert.match(rejected.markdown, /Unknown \/ performance evidence unavailable/);
+  assert.match(rejected.markdown, /mismatched context or cycle provenance/);
 });
 
 test('paper validator outcomes and bounded reports never infer a pass', () => {

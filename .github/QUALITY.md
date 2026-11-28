@@ -57,7 +57,7 @@ Domain-specific workflows follow the naming convention `Domain: Capability`. Cro
 
 Required checks protect against known defects before changes are merged. Quality safeguards that verify proposed changes are required; safeguards that verify existing published experiences run over time.
 
-Performance Integrity protects against confirmed budget violations and substantial loading regressions against a compatible reviewed reference. Rolling comparisons inform human judgment.
+Performance Integrity protects against meaningful deterioration. Quality Gate evaluates proposed changes under controlled conditions. Quality Pulse observes the broader experience over time. Comparisons use compatible measurement conditions.
 
 ## Coherence Integrity
 

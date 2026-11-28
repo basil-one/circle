@@ -5,7 +5,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   formatPerformanceValue,
-  performanceBudgets
+  performanceBudgets,
+  performanceMeasurementContexts,
+  summaryMeasurementContext
 } from '../site/performance_policy.mjs';
 
 const dimensions = [
@@ -402,6 +404,7 @@ function rollingBaselineState(history) {
 
 function isPerformanceComparison(value) {
   return Boolean(value?.schemaVersion === 1 &&
+    (value.measurementContext === undefined || value.measurementContext === performanceMeasurementContexts.full) &&
     value.fixedReference &&
     typeof value.fixedReference === 'object' &&
     value.history &&
@@ -994,11 +997,12 @@ async function buildOrchestratedPulse({
       if (
         !isPerformanceComparison(comparison) ||
         summary?.complete !== true ||
+        summaryMeasurementContext(summary) !== performanceMeasurementContexts.full ||
         summary.source?.eventName !== eventName ||
         summary.source?.branch !== branch ||
         String(summary.source?.runId) !== String(runId)
       ) {
-        throw new Error('performance artifacts have incomplete or mismatched cycle provenance');
+        throw new Error('performance artifacts have incomplete or mismatched context or cycle provenance');
       }
       const measurementDate = summary.capturedAt?.slice(0, 10);
       if (!/^\d{4}-\d{2}-\d{2}$/.test(measurementDate ?? '')) {

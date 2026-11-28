@@ -8,6 +8,9 @@ For licensing, see `LICENSE.md`.
 
 ## [Unreleased]
 
+### Changed
+- Isolated external analytics from pull-request performance measurements while preserving full-experience monitoring and compatible baseline comparisons.
+
 ## [0.3.1] - 2026-11-28
 
 ### Changed
