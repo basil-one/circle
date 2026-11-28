@@ -41,7 +41,7 @@ Site Link Integrity reports uncertain external responses as nonblocking advisori
 
 Record notable outcomes under Unreleased in [CHANGELOG.md](../CHANGELOG.md) as work is merged. Preserve published entries.
 
-With human authorization, dispatch Release Publish from `main` with a stable version (`X.Y.Z`). Review and merge the changelog-only PR through the Quality Gate, approving its checks if requested. The workflow polls once per minute for up to 30 minutes and requires twelve successful checks on the exact PR head and a matching merged tree on `main`. Rerun the same version to resume an interrupted, unpublished release. Update a stale branch through GitHub and reconcile conflicting release evidence before rerunning.
+With human authorization, dispatch Release Publish from `main` with a stable version (`X.Y.Z`). Review and merge the changelog-only PR through the Quality Gate, approving its checks if requested. The workflow verifies the approved revision before tagging and publishing. Rerun the same version to resume an interrupted, unpublished release. Update a stale branch through GitHub and reconcile conflicting release evidence before rerunning.
 
 If GitHub denies PR creation, a repository owner can check **Settings → Actions → General → Workflow permissions → Allow GitHub Actions to create and approve pull requests**. See the [paper guide](../scripts/README.md#pdfs-and-interrupted-drafts) for asset verification and draft recovery.
 

@@ -67,7 +67,9 @@ Sustain conceptual integrity across workflows, code, tests, and documentation. E
 
 The website is published automatically following an approved merge.
 
-Versioned milestones are published separately by human initiation and approval through the Quality Gate. Paper Publication Integrity verifies the existing publication, including while a newer version is pending. Defects in published releases require human judgment.
+Versioned milestones are published separately by human initiation and approval through the Quality Gate.
+
+Paper Publication Integrity verifies the existing publication, including while a newer version is pending. Defects in published releases require human judgment.
 
 ## Quality Pulse
 

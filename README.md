@@ -25,11 +25,13 @@ See the [repository conventions](.github/CONVENTIONS.md) for workflow, script, a
 
 For paper development and preview, see the [paper build and workflow guide](scripts/README.md).
 
-## Publication
+## Site Publication
 
 The website is published automatically to GitHub Pages from `main` using the repository's verified build environment. [Site: Publish](.github/workflows/site-publish.yml) can also be run manually from `main` for recovery.
 
-[Release Publish](.github/workflows/release-publish.yml) preserves intentional milestones and publishes the reviewed Circle3 paper. See [CHANGELOG.md](CHANGELOG.md) and the [release conventions](.github/CONVENTIONS.md#changelog-and-releases).
+## Releases
+
+[Release Publish](.github/workflows/release-publish.yml) preserves intentional milestones separately from the living site and publishes the reviewed Circle3 paper. See [CHANGELOG.md](CHANGELOG.md) and the [release conventions](.github/CONVENTIONS.md#changelog-and-releases).
 
 ## Intellectual stewardship
 
