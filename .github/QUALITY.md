@@ -78,5 +78,3 @@ Paper Publication Integrity verifies the existing publication, including while a
 A [daily workflow](workflows/quality-pulse.yml) coordinates the Common, Site, and Paper safeguards in a single verification cycle and provides a coherent view of quality. It can also be run on demand.
 
 Passed checks, nonblocking advisories, confirmed failures, incomplete checks, pending paper publication, and unavailable evidence remain distinguishable. Findings bring actionable evidence to human judgment. A cycle with advisories may succeed, but is not reported as an unconditional pass.
-
-Performance measurements are compared against a reviewed reference and recent compatible measurements.

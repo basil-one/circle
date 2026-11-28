@@ -93,7 +93,7 @@ python3 scripts/build-pdf.py scripts/plop.paper.config.yaml
 
 ## Paper Workflows
 
-The complete Paper capability inventory and canonical ordering are in [Quality Stance → Capabilities in Operation](../.github/QUALITY.md#capabilities-in-operation); this section details the build, review, and publication entry points.
+See [Quality Stance](../.github/QUALITY.md#capabilities-in-operation) for the complete capability inventory.
 
 - **[Paper: Build Integrity](../.github/workflows/paper-build-integrity.yml)** — Runs on every pull request to `main` and in Quality Pulse; verifies a fresh, nonempty, readable author-edition PDF and provides a downloadable preview.
 - **[Paper: Preview](../.github/workflows/paper-preview.yml)** — Runs the same build on demand.
@@ -103,9 +103,9 @@ Each release includes [`circle3-paper.pdf`](https://github.com/basil-one/circle/
 
 ### PDFs and interrupted drafts
 
-Release Publish builds and validates the paper in a detached checkout of the approved revision when the draft has neither required PDF. If one verified draft PDF survives, the workflow uploads those same bytes under the missing name. If both are present, it verifies them and can finish the draft without rebuilding. Each PDF must match its asset metadata and the other download before publication.
+Release Publish builds and validates the paper in a detached checkout of the approved revision for a new release or a draft with neither required PDF. If one verified draft PDF survives, the workflow uploads those same bytes under the missing name. If both are present, it verifies them and can finish the draft without rebuilding. Each PDF must match its asset metadata and the other download before publication.
 
-Paper Publication Integrity checks the published tag, changelog, asset metadata, and public PDFs. It verifies the existing publication while a newer release is pending. Missing or conflicting assets on a published release require a human repair decision.
+Use Paper Publication Integrity to verify published downloads. Missing or conflicting assets on a published release require a human repair decision.
 
 ## Inputs
 
@@ -113,7 +113,6 @@ Paper Publication Integrity checks the published tag, changelog, asset metadata,
 - `scripts/template.tex` — LaTeX template
 - `scripts/paper/` — content, link, rendering, and publication integrity validators
 - `tests/paper/` — paper build, release helper, and validator tests
-- `scripts/orchestration/release_publish.py` and `tests/orchestration/` — release workflow orchestration and tests
 - `scripts/content/*.md` — longform markdown blocks referenced by the config
 - `_moves/*.md`, `_lenses/*.md` — pattern sources (web + PDF share these)
 
