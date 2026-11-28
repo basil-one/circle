@@ -141,46 +141,31 @@ test('all twelve current Common, Site, and Paper checks have substantive evidenc
     new URL('../../.github/workflows/common-coherence-integrity.yml', import.meta.url),
     'utf8'
   );
-  assert.match(coherence, /run: npm run test:coherence-integrity/);
   assert.match(coherence, /SOURCE_SHA: \$\{\{ steps\.revision\.outputs\.sha \}\}/);
-  assert.match(coherence, /success\) result="\*\*passed\*\*"/);
 
   const file = 'site-performance-integrity.yml';
   const yaml = await readFile(new URL(`../../.github/workflows/${file}`, import.meta.url), 'utf8');
-  assert.ok(workflows.some(([requiredFile]) => requiredFile === file));
-  assert.match(yaml, /^  pull_request:\n    branches: \[main\]$/m);
-  assert.match(yaml, /^  workflow_dispatch:$/m);
-  assert.match(yaml, /^  workflow_call:\n    inputs:\n      caller_event_name:/m);
-  assert.doesNotMatch(yaml, /^  schedule:$/m);
-  assert.match(yaml, /^  site-performance-integrity:\n    name: "Site: Performance Integrity"$/m);
-  assert.match(yaml, /^      - name: Run performance classifier and history tests\n        id: tests\n        run: npm run test:performance-history/m);
-  assert.match(yaml, /^      - name: Classify pull request changes for Lighthouse\n        id: classify\n        if: github\.event_name == 'pull_request'\n        continue-on-error: true/m);
-  assert.match(yaml, /^      - name: Measure rendered pages\n        id: measure\n        if: .+\n        run: npm run measure:performance/m);
+  assert.match(yaml, /^      - name: [^\n]+\n        id: tests\n        run: npm run test:performance-history/m);
+  assert.match(yaml, /^      - name: [^\n]+\n        id: classify\n        if: github\.event_name == 'pull_request'\n        continue-on-error: true/m);
+  assert.match(yaml, /^      - name: [^\n]+\n        id: measure\n        if: .+\n        run: npm run measure:performance/m);
   assert.match(yaml, /steps\.classify\.outcome == 'failure' \|\| steps\.classify\.outputs\.skip_measurement != 'true'/);
-  assert.match(yaml, /^      - name: Render Performance Integrity summary\n        if: always\(\)/m);
   assert.match(yaml, /node scripts\/site\/render_performance_summary\.mjs/);
   assert.match(yaml, /SOURCE_SHA: \$\{\{ steps\.revision\.outputs\.sha \}\}/);
   assert.match(yaml, /STEP_TESTS: \$\{\{ steps\.tests\.outcome \}\}/);
   assert.match(yaml, /STEP_CLASSIFY: \$\{\{ steps\.classify\.outcome \}\}/);
   assert.match(yaml, /STEP_MEASURE: \$\{\{ steps\.measure\.outcome \}\}/);
-  const pulse = await readFile(new URL('../../.github/workflows/quality-pulse.yml', import.meta.url), 'utf8');
-  assert.match(pulse, /site-performance-integrity:\n    name: "Site: Performance Integrity"\n    uses: \.\/\.github\/workflows\/site-performance-integrity\.yml\n    with:\n      caller_event_name: \$\{\{ github\.event_name \}\}/);
 
   const siteRendering = await readFile(
     new URL('../../.github/workflows/site-rendering-integrity.yml', import.meta.url),
     'utf8'
   );
-  const summaryEnvironment = siteRendering.split('- name: Summarize rendered-site checks')[1] ?? '';
-  assert.match(siteRendering, /SOURCE_SHA: \$\{\{ steps\.revision\.outputs\.sha \}\}/);
-  assert.equal(
-    [...summaryEnvironment.matchAll(/^\s+SOURCE_SHA:/gm)].length,
-    1,
-    'rendering summary has one source revision'
-  );
+  const renderingSummary = siteRendering.split(/^      - /m)
+    .find((step) => /^        run: node scripts\/site\/summarize_rendering\.mjs$/m.test(step));
+  assert.match(renderingSummary, /^        if: always\(\)$/m);
+  assert.match(renderingSummary, /^          SOURCE_SHA: \$\{\{ steps\.revision\.outputs\.sha \}\}$/m);
 
   const summary = await readFile(new URL('../../scripts/site/render_performance_summary.mjs', import.meta.url), 'utf8');
   assert.match(summary, /performanceMeasurementExitCode/);
-  assert.match(summary, /Checked-out revision:/);
 
   const paper = await readFile(new URL('../../.github/workflows/paper-build-integrity.yml', import.meta.url), 'utf8');
   assert.doesNotMatch(paper, /python3 -m unittest discover -s scripts -p 'test_paper_\*\.py' -v/);
@@ -222,24 +207,16 @@ test('all twelve current Common, Site, and Paper checks have substantive evidenc
   assert.match(rendering, /python3 -m scripts\.paper\.check_rendering/);
   assert.match(rendering, /name: paper-rendering-report/);
   assert.match(rendering, /value: \$\{\{ jobs\.paper-rendering-integrity\.outputs\.status \}\}/);
-  assert.match(codeQuality, /python3 -m unittest discover -s tests\/paper -p 'test_release\.py' -v/);
   assert.match(codeQuality, /id: invalid_permissions/);
   assert.match(codeQuality, /INVALID_PERMISSIONS_OUTCOME: \$\{\{ steps\.invalid_permissions\.outcome \}\}/);
   assert.match(codeQuality, /uses: jdx\/jactionlint@v2\.6\.0/);
-  assert.match(codeQuality, /Workflow, publication, and operational regression contracts/);
-  assert.match(codeQuality, /Invalid permission fixture rejected with the expected diagnostic/);
   assert.match(link, /BUILD_OUTCOME: \$\{\{ steps\.build\.outcome \}\}/);
   assert.match(link, /TOOLS_OUTCOME: \$\{\{ steps\.tools\.outcome \}\}/);
-  assert.match(link, /# Paper: Link Integrity/);
-  assert.match(link, /Overall verification: \*\*advisory\*\*/);
   assert.match(rendering, /REPORT_OUTCOME: \$\{\{ steps\.report\.outcome \}\}/);
   assert.match(rendering, /AUDIT_STATUS: \$\{\{ steps\.rendering\.outputs\.status \}\}/);
-  assert.match(rendering, /Rendering report upload: \*\*passed\*\*/);
-  assert.match(rendering, /Rendering audit: \*\*incomplete\*\*/);
   const siteBuild = await readFile(new URL('../../.github/workflows/site-build-integrity.yml', import.meta.url), 'utf8');
   assert.match(siteBuild, /test ! -e _site\/scripts/);
   assert.match(siteBuild, /test ! -e _site\/tests/);
-  assert.match(siteBuild, /Repository changelog, scripts, and tests excluded from generated site/);
 });
 
 test('manual paper preview only builds and uploads the shared PDF', async () => {

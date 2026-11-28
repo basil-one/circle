@@ -49,13 +49,10 @@ export async function assertResponsivePage(page, route, width) {
 }
 
 export async function assertResponsiveTarget(
-  page,
   locator,
   label,
   route,
   width,
-  testInfo,
-  region,
 ) {
   await expect(
     locator,
@@ -80,13 +77,6 @@ export async function assertResponsiveTarget(
     `Responsive usability failure on ${route} at ${width}px: ${label} is clipped off the right edge. ` +
       "Next step: inspect the element and its containing layout.",
   ).toBeLessThanOrEqual(width + viewportTolerance);
-
-  if (testInfo && region) {
-    testInfo.annotations.push({
-      type: "responsive-hit-area",
-      description: `${region}:${label}:${box.width.toFixed(1)}x${box.height.toFixed(1)}`,
-    });
-  }
 
   await locator.click({ trial: true });
 }

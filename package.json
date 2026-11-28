@@ -4,9 +4,6 @@
   "type": "module",
   "scripts": {
     "test:browser": "playwright test tests/site/browser/smoke.spec.js tests/site/browser/responsive.spec.js",
-    "test:browser:negative": "playwright test tests/site/browser/negative.spec.js",
-    "test:browser:accessibility-negative": "playwright test tests/site/browser/accessibility-negative.spec.js",
-    "test:browser:responsive-negative": "playwright test tests/site/browser/responsive-negative.spec.js",
     "test:performance-cli": "node --test tests/site/performance_cli.test.mjs",
     "test:performance-history": "node --test tests/site/performance_history.test.mjs",
     "test:performance-policy": "node --test tests/site/performance_policy.test.mjs",

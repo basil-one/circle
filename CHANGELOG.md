@@ -10,6 +10,7 @@ For licensing, see `LICENSE.md`.
 
 ### Changed
 - Isolated external analytics from pull-request performance measurements while preserving full-experience monitoring and compatible baseline comparisons.
+- Consolidated Quality Pulse around same-cycle evidence and combined rendering diagnostics with the browser suite.
 
 ## [0.3.1] - 2026-11-28
 
