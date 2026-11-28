@@ -40,7 +40,7 @@ const performanceFiles = ({ context = 'full-experience', source = {}, policy = {
     'performance-summary.json': {
       schemaVersion: 1, complete: true, capturedAt: `${date}T06:30:00Z`,
       conditions: { measurementContext: context },
-      source: { eventName: 'schedule', branch: 'main', runId, sha: revision, ...source },
+      source: { eventName: 'schedule', branch: 'main', runId, runUrl, sha: revision, ...source },
       coverage: { routeCount: 4, runCount: 3, measurementCount: 24 },
       results
     },
@@ -72,8 +72,12 @@ function fixture({ needs = {}, artifacts = {}, metadata = {}, eventName = 'sched
         assert.match(url.pathname, new RegExp(`/actions/runs/${runId}/artifacts$`));
         if (artifacts[name] === 'denied') return { ok: false, status: 403 };
         const id = names.indexOf(name) + 1;
-        const entry = { name, id, expired: false, ...metadata[name] };
-        return { ok: true, json: async () => ({ artifacts: id > 0 ? [entry] : [] }) };
+        const overrides = metadata[name] ?? {};
+        const entries = Array.isArray(overrides) ? overrides : [overrides];
+        return {
+          ok: true,
+          json: async () => ({ artifacts: id > 0 ? entries.map((entry) => ({ name, id, expired: false, ...entry })) : [] })
+        };
       }
       assert.match(url.pathname, /\/actions\/artifacts\/\d+\/zip$/);
       return { ok: true, arrayBuffer: async () => new ArrayBuffer(0) };
@@ -110,7 +114,8 @@ test('reports thirteen same-cycle checks in order and links the cycle and each a
   assert.equal(pulse.results.filter(({ state }) => state === 'passed').length, 12);
   assert.equal(pulse.markdown.split(`[Cycle](${runUrl})`).length - 1, 1);
   assert.equal(pulse.markdown.split(result(pulse, performanceJob).artifactUrl).length - 1, 1);
-  assert.match(pulse.markdown, /workflow_dispatch on `review`/);
+  assert.match(pulse.markdown, /workflow&#95;dispatch on review/);
+  assert.match(pulse.markdown, /Cycle passed with advisories \(1 of 13 checks\)/);
   assert.match(pulse.markdown, /Fixed reference: available; rolling baseline: available 28\/28/);
   assert.match(pulse.markdown, /\| Mobile LCP \| \+100 ms \(\+10\.0%\) \| -250 ms \|/);
   assert.match(pulse.markdown, /\| Mobile TBT \| 0 ms \| — \|/);
@@ -146,16 +151,28 @@ test('site link defects take precedence over a contradictory or cancelled job', 
   }
 });
 
-test('posture distinguishes findings, inaccessible evidence and a verified review', async () => {
+test('posture distinguishes API unknown, review findings and contradictory jobs', async () => {
   const id = 'common-dependency-security';
-  for (const [value, expected] of [
-    [posture('passed'), 'passed'], [posture('review', 'One high alert.'), 'failed'],
-    [posture('unknown', 'API denied.'), 'unknown'], ['denied', 'unknown'], [undefined, 'unknown']
+  const denied = 'GitHub Dependabot alerts API returned HTTP 403: `access denied` <review>|retry [artifact](https://example.test).';
+  for (const [jobState, evidence, state, detail] of [
+    ['success', posture('passed'), 'passed', /No open Dependabot/],
+    ['failure', posture('review', 'One high alert.'), 'failed', /One high alert/],
+    ['success', posture('review', 'One high alert.'), 'failed', /One high alert/],
+    ['failure', posture('unknown', denied), 'unknown', /HTTP 403/],
+    ['success', posture('unknown', denied), 'unknown', /Job succeeded despite the unknown API outcome/],
+    ['failure', posture('passed'), 'failed', /despite the failed job/],
+    ['failure', undefined, 'failed', /artifact is missing/],
+    ['success', 'denied', 'unknown', /Artifacts API returned HTTP 403/]
   ]) {
-    const artifacts = value === undefined ? {} : { 'dependency-posture': value };
-    const pulse = await fixture({ needs: { [id]: job() }, artifacts }).pulse();
-    assert.equal(result(pulse, id).state, expected);
-    if (value?.status === 'review') assert.match(pulse.markdown, /One high alert/);
+    const artifacts = evidence === undefined ? {} : { 'dependency-posture': evidence };
+    const pulse = await fixture({ needs: { [id]: job(jobState) }, artifacts }).pulse();
+    assert.equal(result(pulse, id).state, state);
+    assert.match(pulse.markdown, detail);
+    if (evidence?.status === 'unknown') {
+      assert.match(pulse.markdown, /&#96;access denied&#96; &#60;review&#62;&#124;retry &#91;artifact&#93;\(https&#58;\/\/example/);
+      assert.doesNotMatch(pulse.markdown, /<review>|\[artifact\]\(https:/);
+      assert.match(pulse.markdown, /\[Artifact\]\(https:\/\/github\.com/);
+    }
   }
 });
 
@@ -163,7 +180,7 @@ test('performance requires full-experience evidence, a complete matching cycle a
   for (const alteration of [
     { context: 'pr-controlled' }, { source: { runId: '999' } },
     { source: { sha: mainSha } }, { source: { branch: 'other' } },
-    { source: { eventName: 'workflow_dispatch' } }, { policy: { status: 'incomplete' } }
+    { source: { eventName: 'workflow_dispatch' } }, { policy: {} }
   ]) {
     const pulse = await fixture({
       needs: { [performanceJob]: job() },
@@ -173,6 +190,13 @@ test('performance requires full-experience evidence, a complete matching cycle a
     assert.doesNotMatch(pulse.markdown, /\| Mobile LCP \|/);
   }
   const files = performanceFiles();
+  files['performance-comparison.json'].measurementContext = 'pr-controlled';
+  const wrongComparison = await fixture({
+    needs: { [performanceJob]: job() }, artifacts: { [performanceArtifact]: files }
+  }).pulse();
+  assert.equal(result(wrongComparison, performanceJob).state, 'unknown');
+
+  files['performance-comparison.json'].measurementContext = 'full-experience';
   files['performance-summary.json'].results.pop();
   const incomplete = await fixture({
     needs: { [performanceJob]: job() }, artifacts: { [performanceArtifact]: files }
@@ -180,18 +204,26 @@ test('performance requires full-experience evidence, a complete matching cycle a
   assert.equal(result(incomplete, performanceJob).state, 'unknown');
 });
 
-test('artifact metadata cannot point to a different cycle, branch or revision', async () => {
-  const needs = { 'paper-build-integrity': job() };
-  const artifacts = { 'circle3-paper-preview': {} };
+test('artifact must be unique, unexpired, bounded and from the same checkout when metadata is present', async () => {
+  const needs = { [performanceJob]: job() };
+  const artifacts = { [performanceArtifact]: performanceFiles() };
   const source = { id: runId, head_branch: 'main', head_sha: revision };
-  for (const [override, expected] of [
-    [{}, 'passed'], [{ id: '999' }, 'unknown'], [{ head_branch: 'other' }, 'unknown'],
-    [{ head_sha: mainSha }, 'unknown']
+  for (const [metadata, expected] of [
+    [{ workflow_run: source }, 'passed'],
+    [{ workflow_run: { ...source, id: '999' } }, 'unknown'],
+    [{ workflow_run: { ...source, head_branch: 'other' } }, 'unknown'],
+    [{ workflow_run: { ...source, head_sha: mainSha } }, 'unknown'],
+    [{ expired: true }, 'unknown'], [[{ id: 10 }, { id: 11 }], 'unknown'],
+    [{ size_in_bytes: 11 * 1024 * 1024 }, 'unknown']
   ]) {
-    const metadata = { 'circle3-paper-preview': { workflow_run: { ...source, ...override } } };
-    assert.equal(result(await fixture({ needs, artifacts, metadata }).pulse(), 'paper-build-integrity').state, expected);
+    const options = { needs, artifacts, metadata: { [performanceArtifact]: metadata } };
+    assert.equal(result(await fixture(options).pulse(), performanceJob).state, expected);
   }
-  assert.equal(result(await fixture({ needs }).pulse(), 'paper-build-integrity').state, 'unknown');
+  for (const [conclusion, expected] of [['success', 'unknown'], ['failure', 'failed']]) {
+    const missing = await fixture({ needs: { [performanceJob]: job(conclusion) } }).pulse();
+    assert.equal(result(missing, performanceJob).state, expected);
+    assert.match(missing.markdown, /artifact is missing/);
+  }
 });
 
 test('legacy unlabelled summaries remain full-experience and baselines stay separate', async () => {
@@ -229,7 +261,6 @@ test('confirmed performance defects survive a green job and their actionable evi
   assert.match(pulse.markdown, /reference 2\.40 s \(Δ 1\.20 s, \+50\.0%\)/);
   assert.equal(pulse.markdown.match(/Confirmed performance violation/g)?.length, 1);
   for (const policy of [
-    { status: 'incomplete', confirmationReason: 'repeat samples missing' },
     { status: 'failed', confirmedViolations: [{}] }, { status: 'passed' }
   ]) {
     const value = await fixture({
@@ -241,11 +272,33 @@ test('confirmed performance defects survive a green job and their actionable evi
   }
 });
 
+test('incomplete performance confirmation retains bounded affected profiles without claiming failure', async () => {
+  const initialViolations = Array.from({ length: 4 }, (_, index) => ({
+    route: `/affected-${index}/`, formFactor: 'mobile', metric: 'largest-contentful-paint',
+    criterion: 'absolute', value: 3600, limit: 3000
+  }));
+  for (const [jobState, status] of [['failure', 'incomplete'], ['success', 'confirmation-required']]) {
+    const pulse = await fixture({
+      needs: { [performanceJob]: job(jobState) },
+      artifacts: {
+        [performanceArtifact]: performanceFiles({
+          policy: { status, confirmationReason: 'Repeat samples missing.', initialViolations }
+        })
+      }
+    }).pulse();
+    assert.equal(result(pulse, performanceJob).state, 'incomplete');
+    assert.match(pulse.markdown, /Repeat samples missing.*Affected profiles: \/affected-0\/ \(mobile\).*3\.60 s initially vs 3\.00 s limit/);
+    assert.match(pulse.markdown, /affected-2/);
+    assert.doesNotMatch(pulse.markdown, /affected-3|Confirmed performance violations|## Performance trends/);
+    assert.equal(pulse.markdown.match(/Performance confirmation incomplete/g)?.length, 1);
+  }
+});
+
 test('publication validates revision and detail, keeps pending distinct, and retains reported defects', async () => {
   const id = 'paper-publication-integrity';
   for (const [jobState, outputs, state] of [
     ['success', publication('passed'), 'passed'],
-    ['failure', publication('pending'), 'pending'],
+    ['failure', publication('pending', { detail: 'Existing publication verified. Resume with Release Publish.' }), 'pending'],
     ['success', publication('pending'), 'unknown'],
     ['failure', publication('unknown'), 'unknown'],
     ['failure', publication('passed'), 'unknown'],
@@ -264,10 +317,24 @@ test('publication validates revision and detail, keeps pending distinct, and ret
     assert.equal(result(pulse, id).state, state);
     assert.equal(result(pulse, 'paper-build-integrity').state, 'failed');
     if (state === 'pending') {
-      assert.match(result(pulse, id).detail, /same version/);
+      assert.match(result(pulse, id).detail, /Resume with Release Publish/);
       assert.match(result(pulse, id).detail, new RegExp(mainSha));
     }
     if (outputs.status === 'failed') assert.match(result(pulse, id).detail, /Published PDFs differ/);
+  }
+});
+
+test('publication keeps the actual download diagnostic and available provenance when evidence is unknown', async () => {
+  const id = 'paper-publication-integrity';
+  const detail = 'HTTP 503 retrieving https://github.com/basil-one/circle/releases/latest/download/circle3-paper.pdf. Restore access and rerun the check.';
+  for (const [jobState, validator] of [['failure', revision], ['success', mainSha]]) {
+    const outputs = publication('unknown', { detail, validator_sha: validator });
+    const pulse = await fixture({ needs: { [id]: { ...job(jobState), outputs } } }).pulse();
+    assert.equal(result(pulse, id).state, 'unknown');
+    assert.match(result(pulse, id).detail, /HTTP 503 retrieving https:\/\/github\.com.*circle3-paper\.pdf/);
+    assert.match(pulse.markdown, new RegExp(`Published main: ${mainSha}`));
+    assert.equal(pulse.markdown.match(/HTTP 503/g)?.length, 1);
+    if (validator !== revision) assert.match(pulse.markdown, /provenance is unavailable or inconsistent.*Job succeeded/);
   }
 });
 

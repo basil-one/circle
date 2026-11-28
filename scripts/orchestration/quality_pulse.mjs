@@ -27,60 +27,64 @@ const dimensions = [
   ['paper-publication-integrity', 'Paper: Publication Integrity']
 ];
 
-function performancePolicyFailureDetail(policy) {
-  if (!policy) return undefined;
-  if (['incomplete', 'confirmation-required', 'pending'].includes(policy.status)) {
-    const reason = typeof policy.confirmationReason === 'string'
-      ? policy.confirmationReason
-      : 'required confirmation evidence is unavailable';
-    return `Performance confirmation incomplete (${reason}); no pass is inferred. Rerun the check to obtain complete confirmation evidence.`;
+function performanceFinding(violation, confirmed) {
+  const { route, formFactor, metric, criterion, value, confirmationValue,
+    limit, referenceValue, delta, deltaPercentage } = violation ?? {};
+  if (!validText(route, 240) || !Object.hasOwn(performanceBudgets[formFactor] ?? {}, metric) ||
+      !Number.isFinite(value) || (confirmed && !Number.isFinite(confirmationValue))) return undefined;
+
+  const initial = formatPerformanceValue(metric, value);
+  const measurement = confirmed
+    ? `${initial} initially, ${formatPerformanceValue(metric, confirmationValue)} confirmed`
+    : `${initial} initially`;
+  if (criterion === 'absolute' && Number.isFinite(limit)) {
+    return `${route} (${formFactor}) ${metric}: ${measurement} vs ${formatPerformanceValue(metric, limit)} limit`;
   }
-  if (policy.status === 'passed') {
-    return 'The policy evidence reports no confirmed violation, but the performance job failed in another required operation. Inspect the failed step and rerun Performance Integrity.';
+  if (criterion === 'reference-deterioration' && metric === 'largest-contentful-paint' &&
+      [referenceValue, delta, deltaPercentage].every(Number.isFinite)) {
+    return `${route} (${formFactor}) LCP: ${measurement} vs reference ${formatPerformanceValue(metric, referenceValue)} (Δ ${formatPerformanceValue(metric, delta)}, ${deltaPercentage > 0 ? '+' : ''}${deltaPercentage.toFixed(1)}%)`;
   }
-  if (policy.status !== 'failed') {
-    return 'Performance policy outcome is missing or unrecognized.';
+  return undefined;
+}
+
+function performanceFindings(violations, confirmed) {
+  if (!Array.isArray(violations)) return [];
+  const findings = [];
+  for (const violation of violations) {
+    const finding = performanceFinding(violation, confirmed);
+    if (finding) findings.push(finding);
+    if (findings.length === 3) break;
   }
-  const violations = policy.confirmedViolations;
-  const validViolations = Array.isArray(violations) &&
-    violations.length > 0 &&
-    violations.every((violation) => {
-      const metricAllowed = Object.hasOwn(
-        performanceBudgets[violation?.formFactor] ?? {},
-        violation?.metric
-      );
-      if (
-        typeof violation?.route !== 'string' ||
-        !metricAllowed ||
-        !Number.isFinite(violation.value) ||
-        !Number.isFinite(violation.confirmationValue)
-      ) return false;
-      if (violation.criterion === 'absolute') return Number.isFinite(violation.limit);
-      return violation.criterion === 'reference-deterioration' &&
-        violation.metric === 'largest-contentful-paint' &&
-        Number.isFinite(violation.referenceValue) &&
-        Number.isFinite(violation.delta) &&
-        Number.isFinite(violation.deltaPercentage);
-    });
-  if (!validViolations) {
-    return 'Performance policy evidence is incomplete: the job failed without a valid confirmed-violation record. Inspect the linked run and rerun if confirmation evidence is missing.';
+  return findings;
+}
+
+function performancePolicyResult(result, policy) {
+  if (policy?.status === 'failed') {
+    const findings = performanceFindings(policy.confirmedViolations, true);
+    if (!findings.length) return unavailable(result, 'The policy reported failure without valid confirmed violations. Inspect the confirmation step.');
+    return {
+      state: 'failed',
+      detail: `Confirmed performance violations: ${findings.join('; ')}. Correct the affected profiles and rerun Performance Integrity.`
+    };
   }
-  const findings = violations.slice(0, 3).map((violation) => {
-    const profile = `\`${violation.route}\`/${violation.formFactor}`;
-    const initial = formatPerformanceValue(violation.metric, violation.value);
-    const confirmation = formatPerformanceValue(violation.metric, violation.confirmationValue);
-    if (violation.criterion === 'absolute') {
-      return `${profile} ${violation.metric}: ${initial} initially, ${confirmation} confirmed vs ${formatPerformanceValue(violation.metric, violation.limit)} limit`;
-    }
-    return `${profile} LCP: ${initial} initially, ${confirmation} confirmed vs reference ${formatPerformanceValue(violation.metric, violation.referenceValue)} (Δ ${formatPerformanceValue(violation.metric, violation.delta)}, ${violation.deltaPercentage > 0 ? '+' : ''}${violation.deltaPercentage.toFixed(1)}%)`;
-  });
-  return `Confirmed performance violation(s): ${findings.join('; ')}. Next step: correct the affected route/profile and rerun Performance Integrity.`;
+  if (['incomplete', 'confirmation-required', 'pending'].includes(policy?.status)) {
+    const reason = boundedText(policy.confirmationReason, 300) ?? 'required confirmation evidence is unavailable';
+    const findings = performanceFindings(policy.confirmations ?? policy.initialViolations, false);
+    const affected = findings.length ? ` Affected profiles: ${findings.join('; ')}.` : '';
+    return {
+      state: 'incomplete',
+      detail: `Performance confirmation incomplete (${reason}).${affected} Rerun Performance Integrity to complete confirmation.`
+    };
+  }
+  if (policy?.status !== 'passed') {
+    return unavailable(result, 'The final performance assessment is missing or invalid. Inspect the measurement or confirmation step.');
+  }
+  return result.state === 'failed'
+    ? { ...result, detail: 'The policy reported no confirmed violation, but another required step failed. Inspect the failed step.' }
+    : result;
 }
 
 function describePerformanceComparison(comparison) {
-  if (!comparison) {
-    return 'fixed reference: unknown; rolling baseline: unknown';
-  }
   const fixed = comparison.fixedReference;
   const fixedState = fixed?.available === true
     ? 'available'
@@ -182,6 +186,11 @@ function validText(text, limit) {
   return typeof text === 'string' && text.trim().length > 0 && text.length <= limit;
 }
 
+function boundedText(value, limit) {
+  if (typeof value !== 'string' || !value.trim()) return undefined;
+  return value.length > limit ? `${value.slice(0, limit - 1)}…` : value;
+}
+
 function validSha(value) {
   return typeof value === 'string' && /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(value);
 }
@@ -190,9 +199,11 @@ function publicationResult(job, result, revision) {
   const { status, detail, main_sha: mainSha, validator_sha: validatorSha } = job?.outputs ?? {};
   const detailAvailable = validText(detail, 1000) && !/[\x00-\x1f\x7f]/.test(detail);
   const sameRevision = validSha(mainSha) && validSha(validatorSha) && validatorSha === revision;
-  const provenance = sameRevision
-    ? `Published main: \`${mainSha}\`.`
-    : 'Publication revision provenance is unavailable or inconsistent.';
+  const provenance = [
+    validSha(mainSha) && `Published main: ${mainSha}.`,
+    validSha(validatorSha) && validatorSha !== revision && `Reported validator revision: ${validatorSha}.`,
+    !sameRevision && 'Publication revision provenance is unavailable or inconsistent.'
+  ].filter(Boolean).join(' ');
   if (status === 'failed') {
     const qualifier = job.result === 'failure' ? '' : ' Job outcome is incomplete or contradicts the validator.';
     return {
@@ -203,11 +214,18 @@ function publicationResult(job, result, revision) {
   if (status === 'pending' && result.state === 'failed' && detailAvailable && sameRevision) {
     return {
       state: 'pending',
-      detail: `${detail} ${provenance} Review the release PR and resume the same version through Release Publish.`
+      detail: `${detail} ${provenance}`
     };
   }
   if (status === 'passed' && result.state === 'passed' && detailAvailable && sameRevision) {
     return { state: 'passed', detail: `${detail} ${provenance}` };
+  }
+  if (status === 'unknown') {
+    const contradiction = result.state === 'passed' ? ' Job succeeded despite the unknown validator outcome.' : '';
+    return {
+      state: ['passed', 'failed'].includes(result.state) ? 'unknown' : result.state,
+      detail: `${detailAvailable ? detail : 'Publication evidence is unavailable. Inspect the validator job.'} ${provenance}${contradiction}`
+    };
   }
   if (status === 'pending' || ['passed', 'failed'].includes(result.state)) {
     return {
@@ -259,7 +277,7 @@ async function readArtifact({
   if (matches.length !== 1 || !Number.isSafeInteger(matches[0].id) || matches[0].id < 1) {
     throw new Error(`${name} artifact is missing, expired or ambiguous`);
   }
-  const { id, workflow_run: source } = matches[0];
+  const { id, workflow_run: source, size_in_bytes: archiveSize } = matches[0];
   if (source && (
     String(source.id) !== String(runId) ||
     source.head_branch !== branch ||
@@ -271,6 +289,7 @@ async function readArtifact({
   if (!fileNames.length) return { artifactUrl };
 
   const archiveLimit = 10 * 1024 * 1024;
+  if (archiveSize > archiveLimit) throw new Error(`${name} archive exceeded 10 MB`);
   const download = await fetchImpl(new URL(`/repos/${repository}/actions/artifacts/${id}/zip`, apiUrl), {
     headers, signal: AbortSignal.timeout(30_000)
   });
@@ -303,14 +322,23 @@ async function dependencyResult(result, cycle) {
   if (!['passed', 'failed'].includes(result.state)) return result;
   try {
     const { artifactUrl, files: [posture] } = await readArtifact(cycle, 'dependency-posture');
-    const detail = validText(posture?.detail, 2000) ? posture.detail : undefined;
+    const detail = boundedText(posture?.detail, 2000);
     switch (posture?.status) {
       case 'passed': return {
         ...result, artifactUrl,
-        detail: result.detail ?? 'No open Dependabot alerts met the review threshold.'
+        detail: result.state === 'failed'
+          ? 'Posture reported a pass despite the failed job. Inspect the failed step.'
+          : detail ?? 'No open Dependabot alerts met the review threshold.'
       };
-      case 'review': return { state: 'failed', artifactUrl, detail: detail ?? 'Review the Dependabot findings.' };
-      case 'unknown': return { state: 'unknown', artifactUrl, detail: detail ?? 'Dependency posture is unavailable.' };
+      case 'review': return {
+        state: 'failed', artifactUrl,
+        detail: detail ?? 'Review the Dependabot findings.'
+      };
+      case 'unknown': return {
+        state: 'unknown', artifactUrl,
+        detail: (detail ?? 'Dependency posture is unavailable.') +
+          (result.state === 'passed' ? ' Job succeeded despite the unknown API outcome.' : '')
+      };
       default: throw new Error('invalid posture outcome');
     }
   } catch (error) {
@@ -338,17 +366,10 @@ async function performanceResult(result, cycle) {
       throw new Error('measurement date is unavailable');
     }
 
-    if (result.state === 'failed' || comparison.policy?.status === 'failed') {
-      return {
-        state: 'failed', artifactUrl,
-        detail: performancePolicyFailureDetail(comparison.policy) ??
-          'The check failed without a structured policy outcome. Inspect the failed step.'
-      };
-    }
-    if (comparison.policy?.status !== 'passed') {
-      throw new Error('the final performance assessment did not establish a pass');
-    }
-    return { ...result, artifactUrl, comparison, measurementDate };
+    const outcome = performancePolicyResult(result, comparison.policy);
+    return outcome.state === 'passed'
+      ? { ...outcome, artifactUrl, comparison, measurementDate }
+      : { ...outcome, artifactUrl };
   } catch (error) {
     return unavailable(result, `Performance evidence unavailable (${error.message}). Inspect the measurement or confirmation step.`);
   }
@@ -434,31 +455,40 @@ async function dimensionResult(id, job, cycle) {
   return result;
 }
 
-function renderPulse(results, { runUrl, eventName, branch, validatorRevision }) {
+function markdownText(value) {
+  return value.replace(/[\x00-\x1f\x7f]+/g, ' ')
+    .replace(/https?:|[&<>\\`*_[\]|~@]/gi, (match) =>
+      match.length > 1 ? `${match.slice(0, -1)}&#58;` : `&#${match.charCodeAt(0)};`);
+}
+
+function renderPulse(results, { runUrl, eventName, branch, validatorRevision, repository }) {
   const passed = results.filter((item) => item.state === 'passed').length;
   const advisories = results.filter((item) => item.state === 'advisory').length;
   const attention = results.length - passed - advisories;
   const outcome = attention ? `Review required for ${attention} of ${results.length} checks.`
-    : advisories ? `Cycle passed with ${advisories} advisory checks.`
+    : advisories ? `Cycle passed with advisories (${advisories} of ${results.length} checks).`
       : `All ${passed} checks passed.`;
-  const cell = (value) => String(value ?? '—').replace(/[\r\n]+/g, ' ').replaceAll('|', '\\|');
   const lines = [
     '# Quality Pulse', '',
-    `[Cycle](${runUrl}) · ${eventName} on \`${branch}\` · revision \`${validatorRevision ?? 'unavailable'}\``,
+    `[Cycle](${runUrl}) · ${markdownText(eventName)} on ${markdownText(branch)} · revision ${markdownText(validatorRevision ?? 'unavailable')}`,
     '', `**${outcome}**`, '',
     '| Check | Outcome | Evidence and findings |',
     '| --- | --- | --- |'
   ];
   for (const item of results) {
-    const evidence = [item.detail, item.artifactUrl && `[Artifact](${item.artifactUrl})`].filter(Boolean);
-    lines.push(`| ${item.name} | ${statuses[item.state]} | ${cell(evidence.join(' · ') || '—')} |`);
+    const detail = boundedText(item.detail, 8500);
+    const evidence = [detail && markdownText(detail), item.artifactUrl && `[Artifact](${item.artifactUrl})`].filter(Boolean);
+    lines.push(`| ${item.name} | ${statuses[item.state]} | ${evidence.join(' · ') || '—'} |`);
   }
 
   const performance = results.find((item) => item.id === 'site-performance-integrity');
   if (performance?.comparison) {
     const { comparison, measurementDate } = performance;
     const fixed = comparison.fixedReference.runUrl;
-    const fixedSource = comparison.fixedReference.available && fixed ? ` · [Fixed reference run](${fixed})` : '';
+    const runPrefix = `https://github.com/${repository}/actions/runs/`;
+    const fixedSource = comparison.fixedReference.available && typeof fixed === 'string' &&
+      fixed.startsWith(runPrefix) && /^\d+$/.test(fixed.slice(runPrefix.length)) && fixed !== runUrl
+      ? ` · [Fixed reference run](${fixed})` : '';
     lines.push(
       '', '## Performance trends', '',
       `Full-experience homepage, ${measurementDate} UTC. ${describePerformanceComparison(comparison)}${fixedSource}.`,
