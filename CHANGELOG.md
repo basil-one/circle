@@ -9,6 +9,8 @@ For licensing, see `LICENSE.md`.
 ## [Unreleased]
 
 ### Changed
+- Reconciled Release Publish with the shared human-reviewed release process; simplified draft recovery and reserved published-release repair for human judgment.
+- Simplified Paper Publication Integrity while preserving verification of published PDFs during pending releases.
 - Reconciled contributor guidance, automation stewardship, and repository documentation with Agency's shared quality practice while preserving Circle's paper-specific responsibilities.
 
 ## [0.3.0] - 2026-11-27
