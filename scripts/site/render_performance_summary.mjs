@@ -7,6 +7,7 @@ import {
 } from './routes.js';
 import {
   formatPerformanceValue,
+  performanceBudgets,
   performanceMeasurementContexts,
   summaryMeasurementContext
 } from './performance_policy.mjs';
@@ -104,6 +105,8 @@ function baselineLines(comparison) {
   const history = comparison.history ?? {};
   const fixedStatus = fixed?.available
     ? `[available](${fixed.runUrl})`
+    : fixed?.reason?.includes('different analytics collection blocking')
+      ? 'not comparable; analytics collection blocking differs'
     : fixed?.reason?.includes('incompatible')
       ? 'not comparable; tool or runner environment differs'
       : fixed?.reason
@@ -335,6 +338,10 @@ function renderPerformanceSummary(inputs) {
   const measurementContext = inputs.measurementContext ??
     (summary ? summaryMeasurementContext(summary) : 'unknown');
   lines.push(`- Measurement context: **${measurementContext}**.`);
+  if (Object.values(performanceMeasurementContexts).includes(measurementContext)) {
+    const { mobile, desktop } = performanceBudgets(measurementContext);
+    lines.push(`- Absolute TBT budgets: mobile **${mobile['total-blocking-time']} ms**, desktop **${desktop['total-blocking-time']} ms**.`);
+  }
   if (complete) {
     lines.push(`- Coverage: ${summary.coverage.routeCount} generated routes × mobile/desktop × ${summary.coverage.runCount} runs.`);
     if (Number.isFinite(summary.timing?.measurementSeconds)) {

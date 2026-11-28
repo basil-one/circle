@@ -128,6 +128,7 @@ function makeInputs(overrides = {}) {
 test('puts completed outcome first and summarizes representative LCP/TBT by page', () => {
   const report = renderPerformanceSummary(makeInputs());
 
+  assert.match(report, /Absolute TBT budgets: mobile \*\*500 ms\*\*, desktop \*\*150 ms\*\*/);
   assert.match(report, /^# Site: Performance Integrity\n\n- Checked-out revision: `abc123`\.\n\n\*\*Measurement completed — 24\/24 Lighthouse samples\*\*/);
   assert.match(
     report,
