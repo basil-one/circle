@@ -333,6 +333,8 @@ test('summary executable returns workflow failure only for unverified required m
     const summaryEnvironment = {
       ...process.env,
       PERFORMANCE_REPORT_DIR: reportDirectory,
+      PERFORMANCE_CONTEXT: 'full-experience',
+      GITHUB_STEP_SUMMARY: '',
       STEP_TESTS: 'success',
       STEP_CLASSIFY: 'failure',
       STEP_MEASURE: 'success',
@@ -380,6 +382,7 @@ test('summary executable returns workflow failure only for unverified required m
         env: {
           ...summaryEnvironment,
           PERFORMANCE_REPORT_DIR: join(directory, 'skip-reports'),
+          PERFORMANCE_CONTEXT: 'pr-controlled',
           SKIP_MEASUREMENT: 'true',
           SKIP_REASON: 'all changed files are existing move/lens prose-only Markdown edits',
           CHANGED_PATHS: '["_moves/establish.md"]',
@@ -389,6 +392,7 @@ test('summary executable returns workflow failure only for unverified required m
       }
     );
     assert.equal(intentionalSkip.status, 0, intentionalSkip.stderr);
+    assert.match(intentionalSkip.stdout, /Selected measurement context: \*\*pr-controlled\*\*/);
     assert.match(intentionalSkip.stdout, /Classification evidence: pull-request prose-only classifier \*\*passed\*\*/);
 
     const unclassifiedSkip = spawnSync(

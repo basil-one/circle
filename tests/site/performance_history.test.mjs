@@ -494,7 +494,9 @@ test('selects the context-specific fixed file and rejects cross-context confirma
       env: {
         ...process.env,
         PERFORMANCE_CONTEXT: context,
+        PERFORMANCE_HISTORY_PATH: join(directory, 'history.json'),
         PERFORMANCE_REPORT_DIR: reportDir,
+        GITHUB_OUTPUT: '',
         PERFORMANCE_CONFIRMATION_REPORT_DIR: confirmationDir
       }
     });
