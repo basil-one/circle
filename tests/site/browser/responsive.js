@@ -48,12 +48,7 @@ export async function assertResponsivePage(page, route, width) {
   }
 }
 
-export async function assertResponsiveTarget(
-  locator,
-  label,
-  route,
-  width,
-) {
+export async function assertResponsiveTarget(locator, label, route, width) {
   await expect(
     locator,
     `Responsive usability failure on ${route} at ${width}px: ${label} is not visible. ` +

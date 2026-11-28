@@ -28,7 +28,10 @@ for (const route of routes) {
 
       const footer = page.locator("footer");
       const footerLinks = await footer.getByRole("link").all();
-      expect(footerLinks.length, `Expected footer navigation on ${route}`).toBeGreaterThan(0);
+      expect(
+        footerLinks.length,
+        `Expected footer navigation on ${route}`,
+      ).toBeGreaterThan(0);
       for (const link of footerLinks) {
         const label = (await link.innerText()).trim().replace(/\s+/g, " ");
         await assertResponsiveTarget(
@@ -58,26 +61,25 @@ for (const route of routes) {
                 : [];
       for (const [label, locator] of collectionLinks) {
         for (const link of await locator.all()) {
-          await assertResponsiveTarget(
-            link,
-            label,
-            route,
-            width,
-          );
+          await assertResponsiveTarget(link, label, route, width);
         }
       }
     });
   }
 }
 
-test("whole-page overflow identifies the offending element", async ({ page }) => {
+test("whole-page overflow identifies the offending element", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 320, height: 800 });
   await page.setContent(`<!doctype html>
     <html lang="en">
       <head><meta name="viewport" content="width=device-width, initial-scale=1"><title>Overflow fixture</title></head>
       <body><main><h1>Fixture</h1><div style="width: 640px">Forced horizontal overflow</div></main></body>
     </html>`);
-  await expect(assertResponsivePage(page, "overflow fixture", 320)).rejects.toThrow(
+  await expect(
+    assertResponsivePage(page, "overflow fixture", 320),
+  ).rejects.toThrow(
     /overflow fixture at 320px: whole-page horizontal overflow[\s\S]*Affected elements: div \([\s\S]*Next step:/,
   );
 });

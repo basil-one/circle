@@ -11,7 +11,10 @@ import {
 async function openRoute(page, route) {
   const response = await page.goto(route);
   const status = response?.status();
-  expect(status, `Expected ${route} to return HTTP 200; received HTTP ${status ?? "no response"}`).toBe(200);
+  expect(
+    status,
+    `Expected ${route} to return HTTP 200; received HTTP ${status ?? "no response"}`,
+  ).toBe(200);
 }
 
 const siteDirectory = resolve(process.cwd(), "_site");
@@ -67,19 +70,27 @@ for (const route of htmlRoutes) {
   });
 }
 
-test("missing generated route returns an actionable HTTP diagnostic", async ({ page }) => {
-  await expect(openRoute(page, "/__browser-test-missing-route__/")).rejects.toThrow(
+test("missing generated route returns an actionable HTTP diagnostic", async ({
+  page,
+}) => {
+  await expect(
+    openRoute(page, "/__browser-test-missing-route__/"),
+  ).rejects.toThrow(
     /Expected \/__browser-test-missing-route__\/ to return HTTP 200; received HTTP 404/,
   );
 });
 
-test("axe identifies a missing image alternative with guidance", async ({ page }) => {
+test("axe identifies a missing image alternative with guidance", async ({
+  page,
+}) => {
   await page.setContent(`<!doctype html>
     <html lang="en">
       <head><title>Accessibility fixture</title></head>
       <body><main><h1>Fixture</h1><img></main></body>
     </html>`);
-  await expect(assertNoAccessibilityViolations(page, "image fixture")).rejects.toThrow(
+  await expect(
+    assertNoAccessibilityViolations(page, "image fixture"),
+  ).rejects.toThrow(
     /Accessibility violations detected on image fixture[\s\S]*Element: img[\s\S]*Rule: image-alt[\s\S]*Next step:/,
   );
 });
