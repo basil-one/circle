@@ -8,6 +8,15 @@ import {
   selectSmokeRoutes,
 } from "../../../scripts/site/routes.js";
 
+async function openRoute(page, route) {
+  const response = await page.goto(route);
+  const status = response?.status();
+  expect(
+    status,
+    `Expected ${route} to return HTTP 200; received HTTP ${status ?? "no response"}`,
+  ).toBe(200);
+}
+
 const siteDirectory = resolve(process.cwd(), "_site");
 const localOrigin = new URL("http://127.0.0.1:4173").origin;
 const htmlRoutes = discoverHtmlRoutes(siteDirectory);
@@ -42,10 +51,7 @@ for (const route of smokeRoutes) {
       `Jekyll did not generate ${route} at ${outputFile}`,
     ).toBe(true);
 
-    const response = await page.goto(route);
-    expect(response?.status(), `Expected ${route} to return HTTP 200`).toBe(
-      200,
-    );
+    await openRoute(page, route);
     await expect(page.locator("main")).toBeVisible();
     await expect(page.locator("main h1").first()).toHaveText(/\S/);
     await expect(page.locator("footer")).toBeVisible();
@@ -59,10 +65,35 @@ for (const route of htmlRoutes) {
   test(`${route} has no detectable accessibility violations`, async ({
     page,
   }) => {
-    await page.goto(route);
+    await openRoute(page, route);
     await assertNoAccessibilityViolations(page, route, test.info());
   });
 }
+
+test("missing generated route returns an actionable HTTP diagnostic", async ({
+  page,
+}) => {
+  await expect(
+    openRoute(page, "/__browser-test-missing-route__/"),
+  ).rejects.toThrow(
+    /Expected \/__browser-test-missing-route__\/ to return HTTP 200; received HTTP 404/,
+  );
+});
+
+test("axe identifies a missing image alternative with guidance", async ({
+  page,
+}) => {
+  await page.setContent(`<!doctype html>
+    <html lang="en">
+      <head><title>Accessibility fixture</title></head>
+      <body><main><h1>Fixture</h1><img></main></body>
+    </html>`);
+  await expect(
+    assertNoAccessibilityViolations(page, "image fixture"),
+  ).rejects.toThrow(
+    /Accessibility violations detected on image fixture[\s\S]*Element: img[\s\S]*Rule: image-alt[\s\S]*Next step:/,
+  );
+});
 
 test("the Moves index links to every generated move collection page", async ({
   page,

@@ -27,16 +27,18 @@ for (const route of routes) {
       await expect(page.locator("main h1").first()).toBeVisible();
 
       const footer = page.locator("footer");
-      for (const link of await footer.getByRole("link").all()) {
+      const footerLinks = await footer.getByRole("link").all();
+      expect(
+        footerLinks.length,
+        `Expected footer navigation on ${route}`,
+      ).toBeGreaterThan(0);
+      for (const link of footerLinks) {
         const label = (await link.innerText()).trim().replace(/\s+/g, " ");
         await assertResponsiveTarget(
-          page,
           link,
           `footer ${label} link`,
           route,
           width,
-          test.info(),
-          "footer",
         );
       }
 
@@ -59,32 +61,28 @@ for (const route of routes) {
                 : [];
       for (const [label, locator] of collectionLinks) {
         for (const link of await locator.all()) {
-          await assertResponsiveTarget(
-            page,
-            link,
-            label,
-            route,
-            width,
-            test.info(),
-            "navigation",
-          );
+          await assertResponsiveTarget(link, label, route, width);
         }
       }
-
-      const hitAreaAnnotations = test
-        .info()
-        .annotations.filter(({ type }) => type === "responsive-hit-area");
-      expect(hitAreaAnnotations.length).toBeGreaterThan(0);
-      expect(
-        hitAreaAnnotations.every(
-          ({ description }) =>
-            description.startsWith("navigation:") ||
-            description.startsWith("footer:footer "),
-        ),
-      ).toBe(true);
     });
   }
 }
+
+test("whole-page overflow identifies the offending element", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.setContent(`<!doctype html>
+    <html lang="en">
+      <head><meta name="viewport" content="width=device-width, initial-scale=1"><title>Overflow fixture</title></head>
+      <body><main><h1>Fixture</h1><div style="width: 640px">Forced horizontal overflow</div></main></body>
+    </html>`);
+  await expect(
+    assertResponsivePage(page, "overflow fixture", 320),
+  ).rejects.toThrow(
+    /overflow fixture at 320px: whole-page horizontal overflow[\s\S]*Affected elements: div \([\s\S]*Next step:/,
+  );
+});
 
 test("intentional local horizontal scrolling is not page overflow", async ({
   page,

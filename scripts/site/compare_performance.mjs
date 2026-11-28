@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
+  analyticsBlockPatterns,
   assessPerformance,
   finalizePerformanceAssessment,
   performanceMeasurementContexts,
@@ -82,13 +83,21 @@ function isCompleteSummary(summary) {
   );
 }
 
+function hasRunProvenance(source) {
+  return ['eventName', 'branch', 'runUrl'].every((key) =>
+    typeof source?.[key] === 'string' && source[key].trim()) &&
+    typeof source.sha === 'string' && /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(source.sha) &&
+    (typeof source.runId === 'string' && Boolean(source.runId.trim()) ||
+      Number.isSafeInteger(source.runId) && source.runId > 0);
+}
+
 function referenceIsReady(reference) {
   return isCompleteSummary(reference) &&
-    reference.source?.branch === 'main' &&
+    hasRunProvenance(reference.source) &&
+    reference.source.branch === 'main' &&
     (reference.source?.eventName === 'workflow_dispatch' ||
       (reference.source?.eventName === 'schedule' &&
-        summaryMeasurementContext(reference) === performanceMeasurementContexts.full)) &&
-    Boolean(reference.source?.runUrl);
+        summaryMeasurementContext(reference) === performanceMeasurementContexts.full));
 }
 
 function runtimeMajorMinor(key, value) {
@@ -137,10 +146,12 @@ function isDailyPerformanceEvidence(summary, run, workflowFile, performanceJobSu
     run?.status !== 'completed' ||
     run.event !== 'schedule' ||
     run.head_branch !== 'main' ||
-    summary?.source?.eventName !== 'schedule' ||
+    !hasRunProvenance(summary?.source) ||
+    summary.source.eventName !== 'schedule' ||
     summary.source.branch !== 'main' ||
     summaryMeasurementContext(summary) !== performanceMeasurementContexts.full ||
-    String(summary.source.runId) !== String(run.id)
+    String(summary.source.runId) !== String(run.id) ||
+    summary.source.sha !== run.head_sha
   ) {
     return false;
   }
@@ -563,11 +574,22 @@ function buildComparison(current, reference, dailyHistory) {
   return { lines, comparison };
 }
 
-function sameMeasurementConditions(current, confirmation) {
-  return ['site', 'mobile', 'desktop', 'analyticsCollectionBlocked', 'externalAnalyticsScriptsBlocked', 'labOnly']
-    .every((key) => current.conditions?.[key] === confirmation.conditions?.[key]) &&
-    JSON.stringify(current.conditions?.analyticsBlockedUrlPatterns) ===
-      JSON.stringify(confirmation.conditions?.analyticsBlockedUrlPatterns);
+function sameRunProvenance(current, confirmation) {
+  return hasRunProvenance(current.source) && hasRunProvenance(confirmation.source) &&
+    ['eventName', 'branch', 'sha'].every((key) => current.source[key] === confirmation.source[key]) &&
+    String(current.source.runId) === String(confirmation.source.runId);
+}
+
+function sameMeasurementConditions(current, confirmation, context) {
+  const expectedPatterns = JSON.stringify(analyticsBlockPatterns(context));
+  return ['site', 'mobile', 'desktop'].every((key) =>
+    typeof current.conditions?.[key] === 'string' && current.conditions[key].trim() &&
+    current.conditions[key] === confirmation.conditions?.[key]) &&
+    [current, confirmation].every(({ conditions }) =>
+      conditions?.measurementContext === context && conditions.labOnly === true &&
+      conditions.analyticsCollectionBlocked === true &&
+      conditions.externalAnalyticsScriptsBlocked === (context === performanceMeasurementContexts.controlled) &&
+      JSON.stringify(conditions.analyticsBlockedUrlPatterns) === expectedPatterns);
 }
 
 function finalizeComparison(reportDirectory, confirmationDirectory) {
@@ -578,10 +600,10 @@ function finalizeComparison(reportDirectory, confirmationDirectory) {
   const measurementContext = summaryMeasurementContext(current);
   const { measurementContext: comparisonContext = performanceMeasurementContexts.full } = comparison;
   if (
-    !isCompleteSummary(current) || measurementContext !== resolveMeasurementContext() ||
-    comparisonContext !== measurementContext
+    !isCompleteSummary(current) || !hasRunProvenance(current.source) ||
+    measurementContext !== resolveMeasurementContext() || comparisonContext !== measurementContext
   ) {
-    throw new Error('Initial measurement and comparison context evidence is incomplete or inconsistent.');
+    throw new Error('Initial measurement or comparison evidence has incomplete or inconsistent source or context.');
   }
   const initialPolicy = comparison.policy;
   if (!initialPolicy) {
@@ -600,13 +622,15 @@ function finalizeComparison(reportDirectory, confirmationDirectory) {
     }
     const reason = !confirmation
       ? 'Required confirmation measurement did not produce a readable summary.'
-      : summaryMeasurementContext(confirmation) !== measurementContext
-        ? 'Confirmation measurement context differs from the initial measurement.'
-        : !sameMeasurementEnvironment(current, confirmation)
-          ? 'Confirmation measurement environment differs from the initial measurement.'
-          : !sameMeasurementConditions(current, confirmation)
-            ? 'Confirmation measurement conditions differ from the initial measurement.'
-            : undefined;
+      : !sameRunProvenance(current, confirmation)
+        ? 'Confirmation evidence came from a different or incomplete event, branch, revision, or run.'
+        : summaryMeasurementContext(confirmation) !== measurementContext
+          ? 'Confirmation measurement context differs from the initial measurement.'
+          : !sameMeasurementEnvironment(current, confirmation)
+            ? 'Confirmation measurement environment differs from the initial measurement.'
+            : !sameMeasurementConditions(current, confirmation, measurementContext)
+              ? 'Confirmation measurement conditions or analytics block settings are incomplete or inconsistent.'
+              : undefined;
     comparison.policy = finalizePerformanceAssessment(initialPolicy, confirmation, {
       compatible: reason === undefined,
       reason: reason ?? 'Confirmation measurement did not include every required route/profile sample.'

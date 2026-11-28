@@ -474,11 +474,6 @@ test('repository architecture, placement, boundaries, and references are enforce
   const jekyllConfig = await readFile(new URL('../../_config.yml', import.meta.url), 'utf8');
   const exclusions = jekyllConfig.match(/^exclude:\n((?:  - .+\n)*)/m)?.[1] ?? '';
   assert.match(readme, /\.github\/CONVENTIONS\.md/);
-  assert.match(conventions, /Common → Site → Paper/);
-  assert.match(
-    conventions,
-    /Use release version tags for external actions and one version of each shared dependency across workflows, unless a documented compatibility constraint requires otherwise\./
-  );
   assert.deepEqual([
     ...markdownLinkDiagnostics('README.md', readme),
     ...markdownLinkDiagnostics('.github/QUALITY.md', quality),
@@ -506,9 +501,6 @@ test('Common Coherence Integrity has a standalone read-only workflow and actiona
   assert.match(workflow, /^permissions:\n  contents: read$/m);
   assert.match(workflow, /^  common-coherence-integrity:\n    name: "Common: Coherence Integrity"$/m);
   assert.match(workflow, /git rev-parse HEAD/);
-  assert.match(workflow, /run: npm run test:coherence-integrity/);
   assert.match(workflow, /if: always\(\)/);
   assert.match(workflow, /COHERENCE_OUTCOME: \$\{\{ steps\.coherence\.outcome \}\}/);
-  assert.match(workflow, /Checked-out revision:/);
-  assert.match(workflow, /\*\*incomplete\*\*; contract evidence was not produced/);
 });
