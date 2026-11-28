@@ -11,6 +11,9 @@ import {
   loadDailyHistory,
   referenceIsReady
 } from '../../scripts/site/compare_performance.mjs';
+import { analyticsBlockPatterns } from '../../scripts/site/performance_policy.mjs';
+
+const sourceSha = 'a'.repeat(40);
 
 const metricKeys = [
   'first-contentful-paint',
@@ -36,7 +39,7 @@ function makeSummary({
     source: {
       eventName,
       branch,
-      sha: 'abc123',
+      sha: sourceSha,
       runId: '123',
       runUrl: 'https://github.com/basil-one/circle/actions/runs/123'
     },
@@ -94,6 +97,7 @@ function makeRun(id, created_at) {
     created_at,
     event: 'schedule',
     head_branch: 'main',
+    head_sha: sourceSha,
     status: 'completed'
   };
 }
@@ -102,6 +106,9 @@ test('requires a complete four-route, three-run summary', () => {
   const summary = makeSummary();
   assert.equal(isCompleteSummary(summary), true);
   assert.equal(referenceIsReady(summary), true);
+  for (const key of ['sha', 'runId', 'runUrl']) {
+    assert.equal(referenceIsReady({ ...summary, source: { ...summary.source, [key]: undefined } }), false, key);
+  }
   assert.equal(isCompleteSummary({ ...summary, coverage: { ...summary.coverage, measurementCount: 8 } }), false);
   assert.equal(referenceIsReady(makeSummary({ eventName: 'pull_request', branch: 'copilot/change' })), false);
   assert.equal(referenceIsReady(makeSummary({ measurementContext: 'pr-controlled' })), false);
@@ -278,6 +285,7 @@ test('preserves legacy scheduled and new orchestrated Lighthouse history provena
     id: '123',
     event: 'schedule',
     head_branch: 'main',
+    head_sha: sourceSha,
     status: 'completed',
     conclusion: 'success'
   };
@@ -322,6 +330,18 @@ test('preserves legacy scheduled and new orchestrated Lighthouse history provena
     ),
     false
   );
+});
+
+test('daily history rejects wrong or missing revision provenance', () => {
+  const summary = makeSummary();
+  const run = { ...makeRun(123), conclusion: 'success' };
+  assert.equal(isDailyPerformanceEvidence(summary, run, 'site-performance-integrity.yml'), true);
+  for (const sha of ['b'.repeat(40), undefined]) {
+    assert.equal(isDailyPerformanceEvidence({ ...summary, source: { ...summary.source, sha } },
+      run, 'site-performance-integrity.yml'), false);
+  }
+  assert.equal(isDailyPerformanceEvidence(summary, { ...run, head_sha: undefined },
+    'site-performance-integrity.yml'), false);
 });
 
 test('history loads prior standalone runs and successful performance jobs from orchestrated runs', async () => {
@@ -473,6 +493,16 @@ test('selects the context-specific fixed file and rejects cross-context confirma
   try {
     const control = 'pr-controlled';
     const initial = makeSummary({ measurementContext: control, eventName: 'pull_request' });
+    initial.conditions = {
+      measurementContext: control,
+      site: 'Jekyll production build served locally',
+      mobile: 'Lighthouse default mobile configuration',
+      desktop: 'Lighthouse desktop preset',
+      labOnly: true,
+      analyticsCollectionBlocked: true,
+      externalAnalyticsScriptsBlocked: true,
+      analyticsBlockedUrlPatterns: analyticsBlockPatterns(control)
+    };
     initial.results[0].values['largest-contentful-paint'] = 3_010;
     const target = initial.results[0];
     const confirmation = {
@@ -519,13 +549,18 @@ test('selects the context-specific fixed file and rejects cross-context confirma
     assert.equal(wrongContext.status, 1);
     assert.match(wrongContext.stderr, /selected measurement context/);
 
-    writeJson('confirmation/performance-summary.json', {
-      ...confirmation,
-      conditions: { measurementContext: 'full-experience' }
-    });
-    const rejected = compare(control, '--finalize');
-    assert.equal(rejected.status, 1, rejected.stderr);
-    assert.match(readComparison().policy.confirmationReason, /context differs/);
+    for (const [evidence, reason] of [
+      [{ source: { ...confirmation.source, sha: 'b'.repeat(40) } }, /different or incomplete event, branch, revision, or run/],
+      [{ source: { ...confirmation.source, runId: undefined } }, /different or incomplete event, branch, revision, or run/],
+      [{ conditions: { ...confirmation.conditions, measurementContext: 'full-experience' } }, /context differs/],
+      [{ conditions: { ...confirmation.conditions, analyticsBlockedUrlPatterns: [] } }, /analytics block settings/]
+    ]) {
+      writeJson('confirmation/performance-summary.json', { ...confirmation, ...evidence });
+      const rejected = compare(control, '--finalize');
+      assert.equal(rejected.status, 1, rejected.stderr);
+      assert.equal(readComparison().policy.status, 'incomplete');
+      assert.match(readComparison().policy.confirmationReason, reason);
+    }
 
     writeJson('confirmation/performance-summary.json', confirmation);
     const confirmed = compare(control, '--finalize');
