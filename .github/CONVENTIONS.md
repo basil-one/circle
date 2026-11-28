@@ -29,12 +29,13 @@ Workflow steps follow their purpose, not a fixed template. Keep permissions narr
 
 Site Publish validates and deploys a same-run Pages artifact. Dependency Security separates pull-request review from ongoing alert posture.
 
-Paper Preview builds only for review; Paper Publication Integrity is read-only. Paper validators build independently rather than sharing generated PDFs.
-
 Site Link Integrity reports uncertain external responses as nonblocking advisories; known defects retain failure precedence.
 
-Site Performance Integrity measures four representative routes on mobile and desktop with three-run Lighthouse medians and confirms initial violations with three new measurements per affected route/profile. Incomplete confirmation is not a pass. The executable policy defines the budgets and substantial deterioration criteria; the canonical fixed reference is [site-performance-reference.json](site-performance-reference.json). Use complete, successful, compatible main evidence after human review; only successful scheduled-main evidence contributes to informational rolling history. Retain compatible historical readers.
+Site Performance Integrity measures four representative routes on mobile and desktop using three-run Lighthouse medians. Confirm initial violations with three new measurements per affected route/profile; incomplete confirmation is not a pass. The executable policy defines absolute budgets and substantial deterioration criteria.
 
+Maintain the reviewed fixed reference in [site-performance-reference.json](site-performance-reference.json) using complete, successful, compatible main evidence. Rolling history is informational and uses successful scheduled-main runs. Retain compatible historical readers.
+
+Paper Preview builds only for review; Paper Publication Integrity is read-only. Paper validators build independently rather than sharing generated PDFs.
 
 ## Run and maintain checks
 
@@ -42,6 +43,7 @@ Site Performance Integrity measures four representative routes on mobile and des
 - `npm run test:coherence-integrity` — capability inventory/order, workflow IDs, repository boundaries, script/test placement, reference traceability, and negative fixtures.
 - `npm run test:required-checks` — required workflow triggers/jobs and Site and Release publication contracts.
 - `python3 -m unittest discover -s tests/paper -p 'test_*.py' -v` — Paper contracts and validator tests. The PDF link tests need the hash-locked dependency in `scripts/paper/requirements-links.txt` and Poppler's `pdftotext`, as in Paper Link Integrity.
+- `python3 -m unittest discover -s tests/orchestration -p 'test_release_publish.py' -v` — release publication orchestration tests.
 - `npm run test:performance-history`, `npm run test:performance-policy`, `npm run test:performance-skip`, and `npm run test:performance-summary` — focused Site Performance checks.
 - `npm run test:rendering-summary` — rendering evidence and coverage reporting.
 - `npm run test:site-routes` — generated-route discovery. The browser suite needs a built `_site` and the installed Playwright browser.
