@@ -1,0 +1,156 @@
+{
+  "schemaVersion": 1,
+  "complete": true,
+  "capturedAt": "2026-11-28T16:39:51.355Z",
+  "source": {
+    "eventName": "workflow_dispatch",
+    "branch": "main",
+    "sha": "1a55a4b4eee53d7566e9535bd267b77f6b536026",
+    "runId": "46165882790",
+    "runUrl": "https://github.com/basil-one/circle/actions/runs/46165882790"
+  },
+  "coverage": {
+    "routeCount": 4,
+    "formFactors": [
+      "mobile",
+      "desktop"
+    ],
+    "runCount": 3,
+    "routeProfiles": 8,
+    "measurementCount": 24
+  },
+  "environment": {
+    "runner": "ubuntu-24.04",
+    "lighthouse": "13.6.0",
+    "chrome": "Google Chrome for Testing 159.0.8154.6",
+    "ruby": "ruby 3.3.14 (2026-11-19 revision f4c37f481b) [x86_64-linux]",
+    "jekyll": "jekyll 3.10.0",
+    "node": "v22.23.5"
+  },
+  "conditions": {
+    "site": "Jekyll production build served locally",
+    "mobile": "Lighthouse default mobile configuration",
+    "desktop": "Lighthouse desktop preset",
+    "measurementContext": "pr-controlled",
+    "analyticsBlockedUrlPatterns": [
+      "*google-analytics.com/*/collect*",
+      "*googletagmanager.com/*",
+      "*google-analytics.com/*",
+      "*doubleclick.net/*"
+    ],
+    "externalAnalyticsScriptsBlocked": true,
+    "analyticsCollectionBlocked": true,
+    "labOnly": true
+  },
+  "timing": {
+    "measurementSeconds": 243.16
+  },
+  "firstPartyAssets": [
+    {
+      "path": "assets/css/site.css",
+      "bytes": 3676
+    },
+    {
+      "path": "assets/js/analytics.js",
+      "bytes": 1654
+    }
+  ],
+  "externalScripts": [
+    {
+      "source": "https://www.googletagmanager.com/gtag/js",
+      "samples": 8,
+      "successful": 0,
+      "medianTransferBytes": null
+    }
+  ],
+  "results": [
+    {
+      "route": "/",
+      "formFactor": "mobile",
+      "values": {
+        "first-contentful-paint": 904.1872000000001,
+        "largest-contentful-paint": 2554.1872000000003,
+        "speed-index": 904.1872000000001,
+        "total-blocking-time": 0,
+        "cumulative-layout-shift": 0
+      }
+    },
+    {
+      "route": "/",
+      "formFactor": "desktop",
+      "values": {
+        "first-contentful-paint": 248.8202,
+        "largest-contentful-paint": 567.6481,
+        "speed-index": 248.8202,
+        "total-blocking-time": 0,
+        "cumulative-layout-shift": 0
+      }
+    },
+    {
+      "route": "/moves/",
+      "formFactor": "mobile",
+      "values": {
+        "first-contentful-paint": 904.6926000000001,
+        "largest-contentful-paint": 2554.6926000000003,
+        "speed-index": 904.6926000000001,
+        "total-blocking-time": 0,
+        "cumulative-layout-shift": 0
+      }
+    },
+    {
+      "route": "/moves/",
+      "formFactor": "desktop",
+      "values": {
+        "first-contentful-paint": 244.92340000000002,
+        "largest-contentful-paint": 524.9234,
+        "speed-index": 244.92340000000002,
+        "total-blocking-time": 0,
+        "cumulative-layout-shift": 0
+      }
+    },
+    {
+      "route": "/lenses/",
+      "formFactor": "mobile",
+      "values": {
+        "first-contentful-paint": 904.7850000000001,
+        "largest-contentful-paint": 2554.785,
+        "speed-index": 904.7850000000001,
+        "total-blocking-time": 0,
+        "cumulative-layout-shift": 0
+      }
+    },
+    {
+      "route": "/lenses/",
+      "formFactor": "desktop",
+      "values": {
+        "first-contentful-paint": 244.038,
+        "largest-contentful-paint": 524.038,
+        "speed-index": 244.038,
+        "total-blocking-time": 0,
+        "cumulative-layout-shift": 0
+      }
+    },
+    {
+      "route": "/method/",
+      "formFactor": "mobile",
+      "values": {
+        "first-contentful-paint": 904.5691999999999,
+        "largest-contentful-paint": 2704.5692,
+        "speed-index": 904.5691999999999,
+        "total-blocking-time": 0,
+        "cumulative-layout-shift": 0
+      }
+    },
+    {
+      "route": "/method/",
+      "formFactor": "desktop",
+      "values": {
+        "first-contentful-paint": 245.5244,
+        "largest-contentful-paint": 565.5244,
+        "speed-index": 245.5244,
+        "total-blocking-time": 0,
+        "cumulative-layout-shift": 0
+      }
+    }
+  ]
+}
