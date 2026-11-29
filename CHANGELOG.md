@@ -8,6 +8,9 @@ For licensing, see `LICENSE.md`.
 
 ## [Unreleased]
 
+### Changed
+- Clarified the paper's AI assistance acknowledgements for drafting, collaboratively generated images, and technical packaging with ChatGPT, GitHub Copilot, and Codex.
+
 ## [0.3.3] - 2026-11-29
 
 ### Changed
