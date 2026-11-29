@@ -8,11 +8,11 @@
 
 - **PLoP 2026 Shepherding and Writers' Workshop:** Thanks to Sae Adachi for shepherding this paper, to Ava Vranic for moderating the PLoP 2026 Group 2 (Pine) Writers' Workshop, and to Ted M. Young, Mary Tedeschi, Mary Lynn Manns, Ceci Fernandes, and Mircea Lungu for their thoughtful questions, perspectives, and feedback.
 - **Special thanks:** To Mary Lynn Manns for the introduction to the PLoP community, encouragement to submit this paper, and generous guidance and support before, during, and after the workshop.
-- **Drafting and editing:** ChatGPT assisted with drafting and editing; the author reviewed and finalized the text.
-- **Images:** Images were collaboratively generated with ChatGPT and curated or edited by the author.
-- **Packaging:** GitHub Copilot and Codex primarily assisted with technical preparation and publication.
+- **Drafting and editing:** ChatGPT assisted; the author reviewed and finalized the text.
+- **Images:** Collaboratively generated with ChatGPT; curated or edited by the author.
+- **Packaging:** GitHub Copilot and Codex assisted primarily with preparation and publication.
 - **Practice influences:**
-  - Earlier collaborative work on the [Circle Communities](https://github.com/InnerSourceCommons/InnerSourcePatterns/blob/main/patterns/1-initial/circle-communities.md) pattern in the InnerSource Commons pattern library informed the development of Circle3, particularly the use of recurring dialogue to connect people across organizational boundaries. The pattern remains in the library's Initial stage and was coauthored with Addie Girouard, Bill Westfall, Jim Manzzullo, Jeremy McMillan, and AnuOlu Balogun.
+  - Earlier work on the [Circle Communities](https://github.com/InnerSourceCommons/InnerSourcePatterns/blob/main/patterns/1-initial/circle-communities.md) pattern (InnerSource Commons, Initial stage), coauthored with Addie Girouard, Bill Westfall, Jim Manzzullo, Jeremy McMillan, and AnuOlu Balogun, informed Circle3's use of recurring dialogue across organizational boundaries.
   - Chris Voss and the Black Swan Group's work on labeling and dynamic silence, as presented in [Negotiation 9®](https://www.blackswanltd.com/newsletter/what-is-the-black-swan-groups-negotiation-9-n9), influenced the author's approach to navigating tension and creating space for understanding.
     - Chris Voss and Tahl Raz. 2016. *Never Split the Difference: Negotiating As If Your Life Depended On It*. HarperBusiness, New York, NY.
   - Ginny Whitelaw and the Zen Leadership community influenced the Energy Awareness Reflection and the author's approach to integrative facilitation.
