@@ -1291,7 +1291,9 @@ class CirclePDFBuilder:
         anchor: str,
         permalink_to_anchor: Dict[str, str],
     ) -> None:
-        chunks.append(self._latex_hypertarget_block(anchor, prepend_page_break=not self.plop_preview))
+        chunks.append(
+            self._latex_hypertarget_block(anchor, prepend_page_break=not self.plop_preview)
+        )
         self._append_pdf_markdown(chunks, markdown, permalink_to_anchor)
 
     @staticmethod
