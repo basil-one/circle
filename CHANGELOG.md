@@ -8,6 +8,8 @@ For licensing, see `LICENSE.md`.
 
 ## [Unreleased]
 
+## [0.3.4] - 2026-11-29
+
 ### Changed
 - Clarified the paper's AI assistance acknowledgements for drafting, collaboratively generated images, and technical packaging with ChatGPT, GitHub Copilot, and Codex.
 
@@ -196,7 +198,8 @@ For licensing, see `LICENSE.md`.
 3. Fit: Do the Lenses belong in the submission, and is the framing clear for a PLoP/PLoPCon workshop?
 
 
-[Unreleased]: https://github.com/basil-one/circle/compare/v0.3.3...HEAD
+[Unreleased]: https://github.com/basil-one/circle/compare/v0.3.4...HEAD
+[0.3.4]: https://github.com/basil-one/circle/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/basil-one/circle/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/basil-one/circle/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/basil-one/circle/compare/v0.3.0...v0.3.1
