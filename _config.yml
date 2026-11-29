@@ -6,6 +6,8 @@ baseurl: ""
 repository_url: https://github.com/basil-one/circle
 # Resolves to whichever GitHub Release is currently marked latest.
 paper_pdf_url: https://github.com/basil-one/circle/releases/latest/download/circle3-paper.pdf
+paper_plop_pdf_url: https://github.com/basil-one/circle/releases/latest/download/circle3-paper-plop.pdf
+paper_plop_available: false
 # Keep plugins list explicit so GitHub Pages matches local builds.
 plugins: []
 action_links:

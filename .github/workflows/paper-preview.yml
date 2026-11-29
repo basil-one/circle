@@ -37,7 +37,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: circle3-paper-plop-preview
-          path: assets/pdfs/circle3-paper-plop-preview.pdf
+          path: assets/pdfs/circle3-paper-plop.pdf
           if-no-files-found: error
           retention-days: 30
       - name: Link PLoP edition from workflow summary

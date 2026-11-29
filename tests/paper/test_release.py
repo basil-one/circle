@@ -148,11 +148,11 @@ RELEASE_PATH = f"{release.RELEASES}/123"
 
 
 class DraftFixture:
-    def __init__(self, assets=None):
+    def __init__(self, assets=None, *, tag=TAG):
         self.record = {
             "id": 123,
-            "tag_name": TAG,
-            "name": TAG,
+            "tag_name": tag,
+            "name": tag,
             "body": APPROVED_NOTES,
             "draft": True,
             "prerelease": False,
@@ -184,13 +184,13 @@ class DraftFixture:
         if args[:2] == ("release", "create"):
             assert "--draft" in args and "--verify-tag" in args
             self.exists = True
-            self.operations.append(("create", TAG))
+            self.operations.append(("create", self.record["tag_name"]))
             return b""
         if args == ("api", RELEASE_PATH):
             return json.dumps(self.record).encode()
         if args[:2] == ("api", RELEASE_PATH) and "PATCH" in args:
             assert self.record["draft"] and "draft=false" in args and "make_latest=true" in args
-            self.operations.append(("publish", TAG))
+            self.operations.append(("publish", self.record["tag_name"]))
             self.record["draft"] = False
             return json.dumps(self.record).encode()
         if args[1].startswith(f"{release.RELEASES}/assets/"):
@@ -239,6 +239,51 @@ class AssetPublicationTests(unittest.TestCase):
                     operations.insert(0, ("create", TAG))
                 self.assertEqual(fixture.operations, operations)
                 self.assertEqual(list(fixture.contents.values()), [PDF_BYTES, PDF_BYTES])
+
+    def test_dual_edition_draft_requires_both_builds_and_resumes_by_edition(self):
+        tag = "v0.3.4"
+        pairs = release.asset_pairs(tag)
+        author_stable, author_versioned = pairs[0]
+        plop_stable, plop_versioned = pairs[1]
+        fixture = DraftFixture({author_versioned: PDF_BYTES}, tag=tag)
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            patch.object(release, "run_gh", side_effect=fixture.request),
+            patch.object(release.subprocess, "run") as inspect,
+        ):
+            inspect.return_value.stdout = f"Subject: {release.PLOP_SUBJECT}".encode()
+            draft = release.get_release(tag)
+            author = Path(directory) / author_stable
+            with self.assertRaisesRegex(ReleaseError, plop_stable):
+                release.publish_release(tag, APPROVED_NOTES, draft, author)
+            self.assertTrue(fixture.record["draft"])
+            self.assertTrue(all(action == "download" for action, _ in fixture.operations))
+            (Path(directory) / plop_stable).write_bytes(b"companion from the approved source")
+            fixture.operations.clear()
+            release.publish_release(tag, APPROVED_NOTES, draft, author)
+        self.assertFalse(fixture.record["draft"])
+        self.assertEqual({item["name"] for item in fixture.record["assets"]}, set(sum(pairs, ())))
+        self.assertNotIn(("upload", author_versioned), fixture.operations)
+        self.assertIn(("upload", plop_versioned), fixture.operations)
+        self.assertEqual(fixture.operations[-1], ("publish", tag))
+
+    def test_fresh_dual_edition_release_refuses_missing_or_mislabeled_companion(self):
+        tag = "v0.3.4"
+        fixture = DraftFixture(tag=tag)
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            patch.object(release, "run_gh", side_effect=fixture.request),
+            patch.object(release.subprocess, "run") as inspect,
+        ):
+            inspect.return_value.stdout = b"Subject: illustrated author"
+            author = Path(directory) / release.AUTHOR_PDF
+            author.write_bytes(PDF_BYTES)
+            with self.assertRaisesRegex(ReleaseError, release.PLOP_PDF):
+                release.publish_release(tag, APPROVED_NOTES, None, author)
+            (Path(directory) / release.PLOP_PDF).write_bytes(PDF_BYTES)
+            with self.assertRaisesRegex(ReleaseError, "does not identify itself"):
+                release.publish_release(tag, APPROVED_NOTES, None, author)
+        self.assertFalse(fixture.operations)
 
     def test_one_asset_supplies_the_missing_name_without_a_new_build(self):
         for survivor, missing in ((STABLE, VERSIONED), (VERSIONED, STABLE)):

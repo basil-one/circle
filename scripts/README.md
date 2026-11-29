@@ -91,7 +91,7 @@ python3 scripts/build-pdf.py scripts/plop.paper.config.yaml
 - Output: `assets/pdfs/circle3-paper.pdf`
 - Intermediate markdown (for debugging): `/tmp/plop.paper.config.debug-intermediate.md` (derived from the config filename)
 
-### PLoP companion preview
+### PLoP companion edition
 
 From the repository root, with the paper prerequisites plus `curl`, `unzip`,
 `sha256sum`, and Poppler's `pdfinfo`:
@@ -100,13 +100,18 @@ From the repository root, with the paper prerequisites plus `curl`, `unzip`,
 bash scripts/paper/build_plop_preview.sh
 ```
 
-The preview is written to `assets/pdfs/circle3-paper-plop-preview.pdf`. It uses
+The companion is written to `assets/pdfs/circle3-paper-plop.pdf`. It uses
 the same configuration and manuscript as the illustrated edition. The script
 downloads the [Hillside TeX bundle](https://hillside.net/conferences/plop-paper-template),
-checks its SHA-256, and uses its `acmlarge.cls` from a temporary directory. The
-preview uses single-column flow, numbered headings, and inline artwork. It
-retains the manuscript's numbered references and existing rights notice. The
-template leaves conference citation and rights fields for venue confirmation.
+checks its SHA-256, and uses its `acmlarge.cls` from a temporary directory. The companion uses the class's 630 × 810 pt page size (8.75 × 11.25 in), matching
+the supplied sample. It keeps the class's body measure and uses standalone
+pattern headings, inline artwork, linked bookmarks, the manuscript's numbered
+references and the existing rights notice. The staged class skips its empty
+rights footnote and the template uses the modern LaTeX initialization hooks.
+Conference citation and rights fields await venue guidance.
+
+Use `bash scripts/build-paper-pdf.sh --both` in the CI build environment to
+build both editions. The default command still builds only the author edition.
 
 ## Paper Workflows
 
@@ -116,13 +121,21 @@ See [Quality Stance](../.github/QUALITY.md#capabilities-in-operation) for the co
 - **[Paper: Preview](../.github/workflows/paper-preview.yml)** — Builds both editions on demand and uploads separate preview artifacts.
 - **[Release Publish](../.github/workflows/release-publish.yml)** — Publishes a versioned milestone and its reviewed paper. Follow the [release conventions](../.github/CONVENTIONS.md#changelog-and-releases).
 
-Each release includes [`circle3-paper.pdf`](https://github.com/basil-one/circle/releases/latest/download/circle3-paper.pdf) for the website and `circle3-paper-vX.Y.Z.pdf` for citation and archival links. The PDFs must be readable and byte-identical. Release notes include the version entry from `CHANGELOG.md` and shared paper and licensing information.
+Releases through v0.3.3 have the original author-edition pair. Subsequent
+releases include `circle3-paper.pdf` and `circle3-paper-plop.pdf` as stable
+downloads, plus `circle3-paper-vX.Y.Z.pdf` and `circle3-paper-plop-vX.Y.Z.pdf`
+as archival downloads. Each edition's pair must be byte-identical. The site
+enables the PLoP download when the latest published release has both companion
+assets. Site Publish refreshes the downloads after a successful Release Publish.
 
 ### PDFs and interrupted drafts
 
-Release Publish builds and validates the paper in a detached checkout of the approved revision for a new release or a draft with neither required PDF. If one verified draft PDF survives, the workflow uploads those same bytes under the missing name. If both are present, it verifies them and can finish the draft without rebuilding. Each PDF must match its asset metadata and the other download before publication.
-
-Use Paper Publication Integrity to verify published downloads. Missing or conflicting assets on a published release require a human repair decision.
+Release Publish builds both editions from the approved revision for a new
+release or when a draft lacks both copies of an edition. A verified surviving
+copy supplies its missing counterpart. The workflow verifies all required assets
+and the PLoP edition's identity before publishing. A published release is
+read-only to this workflow. Use Paper Publication Integrity to verify the public
+downloads, including when a newer version is pending.
 
 ## Inputs
 

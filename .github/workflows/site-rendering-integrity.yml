@@ -39,7 +39,9 @@ jobs:
           cache: npm
       - name: Build site
         id: build
-        run: bundle exec jekyll build --trace
+        run: |
+          printf 'paper_plop_available: true\n' > "$RUNNER_TEMP/paper-download-fixture.yml"
+          bundle exec jekyll build --trace --config "_config.yml,$RUNNER_TEMP/paper-download-fixture.yml"
         env:
           JEKYLL_ENV: production
       - name: Install browser test dependencies
@@ -51,6 +53,7 @@ jobs:
         run: npm run test:browser -- --reporter=json
         env:
           CI: 'true'
+          PAPER_PLOP_AVAILABLE: 'true'
           PLAYWRIGHT_JSON_OUTPUT_NAME: ${{ runner.temp }}/browser-results.json
       - name: Summarize rendered-site checks
         if: always()

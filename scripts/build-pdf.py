@@ -1158,15 +1158,6 @@ class CirclePDFBuilder:
         *,
         appendix: bool = False,
     ) -> None:
-        if self.plop_preview:
-            if image:
-                chunks.append("```{=latex}\n" + r"\CirclePreviewKeepWithHeading" + "\n```")
-            chunks.append(self._latex_hypertarget_block(anchor, prepend_page_break=False))
-            if image:
-                figure = rf"\CirclePreviewImage{{{image}}}"
-                chunks.append("```{=latex}\n" + figure + "\n```")
-            return
-
         if image:
             image_options = {"marker_kicker": "", "marker_title": ""} if appendix else {}
             chunks.append(
@@ -1182,6 +1173,23 @@ class CirclePDFBuilder:
                 self._latex_hypertarget_block(anchor, prepend_page_break=page_break_needed)
             )
 
+    def _preview_opening(self, markdown: str, image: str, anchor: str) -> str:
+        """Keep the opening heading, illustration and lead text together."""
+        first, separator, rest = markdown.partition("\n")
+        if not first.startswith("#"):
+            raise ValueError(f"Expected an opening heading for {anchor}")
+        space = r"\Needspace{.42\textheight}" if image else r"\Needspace{4\baselineskip}"
+        chunks = [
+            "```{=latex}\n" + space + "\n```",
+            self._latex_hypertarget_block(anchor, prepend_page_break=False),
+            first,
+        ]
+        if image:
+            chunks.append("```{=latex}\n" + rf"\CirclePreviewImage{{{image}}}" + "\n```")
+        if separator:
+            chunks.append(rest)
+        return "\n\n".join(chunks)
+
     def _render_pdf_patterns(
         self,
         chunks: List[str],
@@ -1190,17 +1198,17 @@ class CirclePDFBuilder:
         page_break_needed: bool = False,
     ) -> bool:
         for pattern in patterns:
-            self._append_pdf_anchor(
-                chunks,
-                str(pattern.get("intro_image") or "").strip(),
-                str(pattern["anchor"]),
-                page_break_needed,
+            image = str(pattern.get("intro_image") or "").strip()
+            anchor = str(pattern["anchor"])
+            body = self._rewrite_pdf_internal_links(
+                str(pattern.get("body") or ""), permalink_to_anchor
             )
-            page_break_needed = False
-            body = str(pattern.get("body") or "")
             if self.plop_preview:
                 body = re.sub(r"(?m)^#{1,5}(?= )", r"#\g<0>", body)
-            chunks.append(self._rewrite_pdf_internal_links(body, permalink_to_anchor))
+                chunks.append(self._preview_opening(body, image, anchor))
+            else:
+                self._append_pdf_anchor(chunks, image, anchor, page_break_needed)
+                chunks.append(body)
             page_break_needed = True
         return page_break_needed
 
@@ -1214,16 +1222,12 @@ class CirclePDFBuilder:
         page_break_needed: bool = False,
     ) -> bool:
         for section in sections:
+            image = str(section.get("intro_image") or "").strip()
+            anchor = str(section["anchor"])
             if self.plop_preview:
-                chunks.append("```{=latex}\n" + r"\CirclePreviewKeepWithSection" + "\n```")
-                chunks.append(f"# {section['title']}")
-            self._append_pdf_anchor(
-                chunks,
-                str(section.get("intro_image") or "").strip(),
-                str(section["anchor"]),
-                page_break_needed,
-                appendix=appendix,
-            )
+                chunks.append(self._preview_opening(f"# {section['title']}", image, anchor))
+            else:
+                self._append_pdf_anchor(chunks, image, anchor, page_break_needed, appendix=appendix)
             page_break_needed = self._render_pdf_patterns(
                 chunks, section.get("patterns", []), permalink_to_anchor, False
             )
@@ -1291,10 +1295,13 @@ class CirclePDFBuilder:
         anchor: str,
         permalink_to_anchor: Dict[str, str],
     ) -> None:
-        chunks.append(
-            self._latex_hypertarget_block(anchor, prepend_page_break=not self.plop_preview)
-        )
-        self._append_pdf_markdown(chunks, markdown, permalink_to_anchor)
+        if self.plop_preview:
+            markdown = re.sub(r"(?m)^(# .+)$", r"\1 {.unnumbered}", markdown)
+            cleaned = self._clean_pdf_markdown(markdown, permalink_to_anchor)
+            chunks.append(self._preview_opening(cleaned, "", anchor))
+        else:
+            chunks.append(self._latex_hypertarget_block(anchor, prepend_page_break=True))
+            self._append_pdf_markdown(chunks, markdown, permalink_to_anchor)
 
     @staticmethod
     def _promote_preview_headings(markdown: str) -> str:
@@ -1487,19 +1494,19 @@ class CirclePDFBuilder:
             chunks, core_sections, permalink_to_anchor, page_break_needed=page_break_needed
         )
 
-        if self.plop_preview:
-            discussion_main_markdown = self._promote_preview_headings(discussion_main_markdown)
-            conclusion_main_markdown = self._promote_preview_headings(conclusion_main_markdown)
-
-        # Discussion sits between the Moves and the Conclusion in the core content flow.
-        self._append_pdf_anchor(chunks, discussion_image, discussion_anchor, page_break_needed)
-        page_break_needed = self._append_pdf_markdown(
-            chunks, discussion_main_markdown, permalink_to_anchor
-        )
-
-        # Conclusion sits in the core content flow, before references.
-        self._append_pdf_anchor(chunks, conclusion_image, conclusion_anchor, page_break_needed)
-        self._append_pdf_markdown(chunks, conclusion_main_markdown, permalink_to_anchor)
+        for image, anchor, manuscript in (
+            (discussion_image, discussion_anchor, discussion_main_markdown),
+            (conclusion_image, conclusion_anchor, conclusion_main_markdown),
+        ):
+            if self.plop_preview:
+                manuscript = self._promote_preview_headings(manuscript)
+                cleaned = self._clean_pdf_markdown(manuscript, permalink_to_anchor)
+                chunks.append(self._preview_opening(cleaned, image, anchor))
+            else:
+                self._append_pdf_anchor(chunks, image, anchor, page_break_needed)
+                page_break_needed = self._append_pdf_markdown(
+                    chunks, manuscript, permalink_to_anchor
+                )
 
         page_break_needed = True
 
@@ -1766,7 +1773,7 @@ class CirclePDFBuilder:
             out_dir_path = (self.root_dir / out_dir_path).resolve()
 
         if self.plop_preview:
-            output_filename = f"{Path(output_filename).stem}-plop-preview.pdf"
+            output_filename = f"{Path(output_filename).stem}-plop.pdf"
         return out_dir_path / output_filename
 
     def build(self) -> bool:

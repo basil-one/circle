@@ -8,6 +8,9 @@ For licensing, see `LICENSE.md`.
 
 ## [Unreleased]
 
+### Added
+- Added a PLoP ACM single-column companion edition of the Circle3 paper, with both PDF editions covered by the existing Quality Practice and reviewed release process.
+
 ## [0.3.3] - 2026-11-29
 
 ### Changed

@@ -16,6 +16,22 @@ CHECKSUM
   unzip -j template.zip ACM-single-column-plop-tex/acmlarge.cls
 )
 
+# Keep the class's page bookkeeping and suppress a footnote with no rights text.
+python3 - "$template_dir/acmlarge.cls" <<'PYCLASS'
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+original = path.read_bytes()
+footnote = rb"\let\thefootnote\relax\footnotetext{\@copyr}"
+if original.count(footnote) != 1:
+    raise SystemExit("Unexpected acmlarge rights hook")
+path.write_bytes(
+    original.replace(footnote, rb"\ifx\@copyr\@empty\else " + footnote + rb"\fi")
+)
+PYCLASS
+
+rm -f assets/pdfs/circle3-paper-plop.pdf
 TEXINPUTS="$template_dir:${TEXINPUTS:-}:" \
   python3 scripts/build-pdf.py scripts/plop.paper.config.yaml --plop-preview
-pdfinfo -isodates assets/pdfs/circle3-paper-plop-preview.pdf >/dev/null
+pdfinfo -isodates assets/pdfs/circle3-paper-plop.pdf >/dev/null

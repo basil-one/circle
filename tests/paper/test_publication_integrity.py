@@ -207,16 +207,32 @@ class PublicationTests(unittest.TestCase):
             publication.check_publication()
 
     def test_unreadable_pdfs_and_unequal_bytes_fail_even_without_digests(self):
-        self.inspector.return_value.returncode = 1
+        self.inspector.side_effect = subprocess.CalledProcessError(1, "pdfinfo")
         with self.assertRaisesRegex(publication.Mismatch, "not a readable PDF"):
             publication.check_publication()
-        self.inspector.return_value.returncode = 0
+        self.inspector.side_effect = None
         for item in self.release["assets"]:
             item["digest"] = None
         self.downloads[VERSIONED] = b"damaged PDF bytes"
         self.assertEqual(len(self.downloads[VERSIONED]), len(PDF))
         with self.assertRaisesRegex(publication.Mismatch, "public PDFs .* differ"):
             publication.check_publication()
+
+    def test_modern_release_checks_both_pairs_and_reports_missing_companion(self):
+        tag = "v0.3.4"
+        author, plop = publication.asset_pairs(tag)
+        plop_bytes = b"companion PDF fixture"
+        self.downloads = {**dict.fromkeys(author, PDF), **dict.fromkeys(plop, plop_bytes)}
+        release = {"assets": [asset(name, data) for name, data in self.downloads.items()]}
+        selected = publication.asset_metadata(release, tag)
+        self.inspector.return_value.stdout = (
+            b"Subject: PLoP edition \xe2\x80\x93 proceedings format"
+        )
+        publication.verify_public_pdfs(tag, selected)
+        self.assertEqual(self.inspector.call_count, 4)
+        release["assets"].pop()
+        with self.assertRaisesRegex(publication.Mismatch, r"missing assets: circle3-paper-plop-"):
+            publication.asset_metadata(release, tag)
 
     def test_bad_asset_metadata_fails_closed(self):
         for change, error in (

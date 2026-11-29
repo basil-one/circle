@@ -14,17 +14,31 @@
     \vskip 8.5pt {\footnotesize \box\@abstract} \vskip 4pt\relax}%
   {}{\PackageError{circle-plop-preview}{Cannot restore class abstract}{}}
 \makeatother
+% Keep the class's body measure and fonts. Its third-level headings default to run-in.
+\makeatletter
+\renewcommand{\subsubsection}{\@ucheadfalse
+  \@startsection{subsubsection}{3}{\z@}{-6pt plus -2pt}{2pt}%
+    {\reset@font\normalsize\sffamily\bfseries}}
+\makeatother
+\usepackage{xurl}
 \usepackage{hyperref}
-\hypersetup{hidelinks,pdftitle={$title$},pdfauthor={$author$},
-  pdfsubject={PLoP edition preview}}
+\usepackage{bookmark}
+\definecolor{paperlink}{rgb}{0.08,0.25,0.42}
+\hypersetup{colorlinks,allcolors=paperlink,pdftitle={$title$},pdfauthor={$author$},
+  pdfsubject={PLoP edition -- proceedings format},pdfkeywords={$preview_keywords$},
+  pdflang={en},pdfdisplaydoctitle}
+\urlstyle{same}
 
 \setcounter{secnumdepth}{2}
-\newcommand{\CirclePreviewKeepWithSection}{\Needspace{.34\textheight}}
-\newcommand{\CirclePreviewKeepWithHeading}{\Needspace{.28\textheight}}
-\providecommand{\tightlist}{\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+% Retain the class's dash marker and give nested lists a distinct indent.
+\renewcommand{\itemize}{\list{\textemdash}{%
+  \setlength{\labelsep}{.45em}%
+  \setlength{\leftmargin}{1.55em}%
+  \setlength{\labelwidth}{\dimexpr\leftmargin-\labelsep\relax}}}
+\providecommand{\tightlist}{\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}}
 \newcommand{\CirclePreviewImage}[1]{%
   \begin{center}
-    \includegraphics[width=.7\linewidth,height=.21\textheight,keepaspectratio]{#1}%
+    \includegraphics[width=.86\linewidth,height=.32\textheight,keepaspectratio]{#1}%
   \end{center}%
 }
 
@@ -39,7 +53,8 @@
 % The class expects \copyr even when conference rights have yet to be supplied.
 \copyr{}
 \maketitle
-\noindent\textbf{PLoP edition preview}\par
+\bookmark[dest=$framing_abstract_anchor$,level=1]{$framing_abstract_label$}
+\noindent\textbf{PLoP edition -- proceedings format}\par
 \noindent $date$\quad \href{mailto:$email$}{$email$}\quad \href{$url$}{$url$}\par
 $if(copyright_notice)$
 \noindent{\footnotesize
@@ -49,8 +64,8 @@ $copyright_notice_additional_text$\par}
 $endif$
 
 \begin{center}
-\includegraphics[width=.35\linewidth,height=.14\textheight,keepaspectratio]{$framing_image_1$}\quad
-\includegraphics[width=.35\linewidth,height=.14\textheight,keepaspectratio]{$framing_image_2$}
+\includegraphics[width=.465\linewidth,keepaspectratio]{$framing_image_1$}\hfill
+\includegraphics[width=.465\linewidth,keepaspectratio]{$framing_image_2$}
 \end{center}
 
 $body$

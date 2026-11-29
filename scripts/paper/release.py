@@ -158,11 +158,17 @@ def release_section(version: str, changelog: str) -> str:
 
 def render_release_notes(version: str, changelog: str) -> str:
     changes = release_section(version, changelog)
+    paper = (
+        "- The Circle3™ paper PDF (attached as a release asset)\n"
+        if parse_version(version) <= LAST_AUTHOR_ONLY
+        else "- Circle3™ PDFs in the illustrated author and PLoP proceedings formats "
+        "(stable and versioned assets for each edition)\n"
+    )
     return (
         "## What changed\n\n"
         f"{changes}\n\n"
         "## Includes\n\n"
-        "- The Circle3™ paper PDF (attached as a release asset)\n"
+        f"{paper}"
         "- Three Guiding Moves™ (patterns): Establish the Circle, Integrate the Conversation, "
         "Reconcile the Intention\n"
         "- Three Leadership Lenses™ (reflective exercises): Sense-Making, Energy Awareness, "
@@ -187,8 +193,34 @@ def git_tags() -> list[str]:
     return result.stdout.splitlines()
 
 
+LAST_AUTHOR_ONLY = (0, 3, 3)
+AUTHOR_PDF = "circle3-paper.pdf"
+PLOP_PDF = "circle3-paper-plop.pdf"
+PLOP_SUBJECT = "PLoP edition – proceedings format"
+
+
+def asset_pairs(tag):
+    stems = ["circle3-paper"]
+    if parse_version(tag.removeprefix("v")) > LAST_AUTHOR_ONLY:
+        stems.append("circle3-paper-plop")
+    return [(f"{stem}.pdf", f"{stem}-{tag}.pdf") for stem in stems]
+
+
 def required_asset_names(tag: str) -> set[str]:
-    return {"circle3-paper.pdf", f"circle3-paper-{tag}.pdf"}
+    return {name for pair in asset_pairs(tag) for name in pair}
+
+
+def draft_has_each_edition(tag, assets):
+    return all(assets.keys() & set(pair) for pair in asset_pairs(tag))
+
+
+def verify_pdf_identity(name, path):
+    result = subprocess.run(["pdfinfo", str(path)], check=True, capture_output=True, timeout=30)
+    if name.startswith("circle3-paper-plop") and not any(
+        line.startswith("Subject:") and line.split(":", 1)[1].strip() == PLOP_SUBJECT
+        for line in result.stdout.decode("utf-8").splitlines()
+    ):
+        raise ReleaseError(f"Asset {name} does not identify itself as the PLoP edition.")
 
 
 def run_gh(*args, stdout=subprocess.PIPE, allowed_not_found=False):
@@ -294,7 +326,7 @@ def verify_asset(name, metadata, path):
     if metadata["digest"] not in (None, f"sha256:{digest}"):
         raise ReleaseError(f"Asset {name} differs from its release digest.")
     try:
-        subprocess.run(["pdfinfo", str(path)], check=True, capture_output=True, timeout=30)
+        verify_pdf_identity(name, path)
     except (OSError, subprocess.SubprocessError) as error:
         raise ReleaseError(f"Asset {name} is not a readable PDF.") from error
     return digest
@@ -327,37 +359,61 @@ def current_draft_assets(tag, notes, release_id, verified):
     return current["assets"]
 
 
+def built_pdf(stable, author):
+    path = author.with_name(stable) if author is not None else None
+    if path is None or not path.is_file() or not 0 < path.stat().st_size <= MAX_BYTES:
+        raise ReleaseError(f"Release requires a nonempty, bounded paper build for {stable}.")
+    # The author build was already verified before upload by the existing build path.
+    if stable == PLOP_PDF:
+        try:
+            verify_pdf_identity(stable, path)
+        except (OSError, subprocess.SubprocessError) as error:
+            raise ReleaseError(f"Asset {stable} is not a readable PDF.") from error
+    return path
+
+
+def plan_draft_edition(pair, existing, digests, directory, pdf):
+    survivors = sorted(set(pair) & existing.keys())
+    if not survivors:
+        source = built_pdf(pair[0], pdf)
+        return source, hashlib.sha256(source.read_bytes()).hexdigest()
+    first = survivors[0]
+    if any(digests[name] != digests[first] for name in survivors):
+        raise ReleaseError(f"Draft release contains different PDFs for {pair[0]}.")
+    return directory / first, digests[first]
+
+
 def fill_draft(tag, notes, release, directory, pdf):
     names = required_asset_names(tag)
     release_id = release["id"]
     verified = {name: release["assets"][name] for name in sorted(names & release["assets"].keys())}
-    digests = {verify_asset(name, asset, directory / name) for name, asset in verified.items()}
-    if len(digests) > 1:
-        raise ReleaseError(f"Draft release {tag} contains different PDFs.")
-
-    missing = names - verified.keys()
-    if missing:
-        source = directory / next(iter(verified)) if verified else pdf
-        if not source or not source.is_file() or not 0 < source.stat().st_size <= MAX_BYTES:
-            raise ReleaseError(f"Release {tag} requires a nonempty, bounded paper build.")
-        expected = (
-            next(iter(digests)) if digests else hashlib.sha256(source.read_bytes()).hexdigest()
-        )
-        for name in sorted(missing):
+    digests = {
+        name: verify_asset(name, asset, directory / name) for name, asset in verified.items()
+    }
+    sources = {
+        pair: plan_draft_edition(pair, verified, digests, directory, pdf)
+        for pair in asset_pairs(tag)
+    }
+    if len({digest for _, digest in sources.values()}) != len(sources):
+        raise ReleaseError(f"Draft release {tag} has identical bytes for different editions.")
+    for pair, (source, expected) in sources.items():
+        for name in sorted(set(pair) - verified.keys()):
             if name in current_draft_assets(tag, notes, release_id, verified):
                 raise ReleaseError(f"Draft asset {name} appeared during publication.")
             asset = upload_asset(release_id, name, source)
             if verify_asset(name, asset, directory / name) != expected:
                 raise ReleaseError(f"Uploaded asset {name} differs from the approved PDF.")
             verified[name] = asset
+    if verified.keys() != names:
+        raise ReleaseError(f"Draft release {tag} is missing one or more required PDFs.")
     return verified
 
 
 def publish_release(tag, notes, release, pdf=None):
     require_unpublished(tag, release)
     if release is None:
-        if pdf is None or not pdf.is_file() or not 0 < pdf.stat().st_size <= MAX_BYTES:
-            raise ReleaseError(f"Release {tag} requires a nonempty, bounded paper build.")
+        for stable, _ in asset_pairs(tag):
+            built_pdf(stable, pdf)
         run_gh(
             "release", "create", tag, "--draft", "--title", tag, "--notes", notes, "--verify-tag"
         )
