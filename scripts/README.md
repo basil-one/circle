@@ -91,12 +91,29 @@ python3 scripts/build-pdf.py scripts/plop.paper.config.yaml
 - Output: `assets/pdfs/circle3-paper.pdf`
 - Intermediate markdown (for debugging): `/tmp/plop.paper.config.debug-intermediate.md` (derived from the config filename)
 
+### PLoP companion preview
+
+From the repository root, with the paper prerequisites plus `curl`, `unzip`,
+`sha256sum`, and Poppler's `pdfinfo`:
+
+```bash
+bash scripts/paper/build_plop_preview.sh
+```
+
+The preview is written to `assets/pdfs/circle3-paper-plop-preview.pdf`. It uses
+the same configuration and manuscript as the illustrated edition. The script
+downloads the [Hillside TeX bundle](https://hillside.net/conferences/plop-paper-template),
+checks its SHA-256, and uses its `acmlarge.cls` from a temporary directory. The
+preview uses single-column flow, numbered headings, and inline artwork. It
+retains the manuscript's numbered references and existing rights notice. The
+template leaves conference citation and rights fields for venue confirmation.
+
 ## Paper Workflows
 
 See [Quality Stance](../.github/QUALITY.md#capabilities-in-operation) for the complete capability inventory.
 
 - **[Paper: Build Integrity](../.github/workflows/paper-build-integrity.yml)** — Runs on every pull request to `main` and in Quality Pulse; verifies a fresh, nonempty, readable author-edition PDF and provides a downloadable preview.
-- **[Paper: Preview](../.github/workflows/paper-preview.yml)** — Runs the same build on demand.
+- **[Paper: Preview](../.github/workflows/paper-preview.yml)** — Builds both editions on demand and uploads separate preview artifacts.
 - **[Release Publish](../.github/workflows/release-publish.yml)** — Publishes a versioned milestone and its reviewed paper. Follow the [release conventions](../.github/CONVENTIONS.md#changelog-and-releases).
 
 Each release includes [`circle3-paper.pdf`](https://github.com/basil-one/circle/releases/latest/download/circle3-paper.pdf) for the website and `circle3-paper-vX.Y.Z.pdf` for citation and archival links. The PDFs must be readable and byte-identical. Release notes include the version entry from `CHANGELOG.md` and shared paper and licensing information.

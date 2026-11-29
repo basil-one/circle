@@ -15,6 +15,7 @@ The framing + conclusion sections remain fully template-driven; this script only
 builds the *body* content that pandoc injects into the LaTeX template.
 """
 
+import argparse
 import logging
 import re
 import shutil
@@ -189,7 +190,10 @@ def simple_yaml_load(content: str) -> dict:
 class CirclePDFBuilder:
     """Build Circle3 multi-pattern PDF."""
 
-    def __init__(self, config_path: str, workspace_root: str | None = None):
+    def __init__(
+        self, config_path: str, workspace_root: str | None = None, *, plop_preview: bool = False
+    ):
+        self.plop_preview = plop_preview
         self.config_path = Path(config_path)
         self.root_dir = Path(workspace_root) if workspace_root else self.config_path.parent.parent
 
@@ -1154,6 +1158,15 @@ class CirclePDFBuilder:
         *,
         appendix: bool = False,
     ) -> None:
+        if self.plop_preview:
+            if image:
+                chunks.append("```{=latex}\n" + r"\CirclePreviewKeepWithHeading" + "\n```")
+            chunks.append(self._latex_hypertarget_block(anchor, prepend_page_break=False))
+            if image:
+                figure = rf"\CirclePreviewImage{{{image}}}"
+                chunks.append("```{=latex}\n" + figure + "\n```")
+            return
+
         if image:
             image_options = {"marker_kicker": "", "marker_title": ""} if appendix else {}
             chunks.append(
@@ -1185,6 +1198,8 @@ class CirclePDFBuilder:
             )
             page_break_needed = False
             body = str(pattern.get("body") or "")
+            if self.plop_preview:
+                body = re.sub(r"(?m)^#{1,5}(?= )", r"#\g<0>", body)
             chunks.append(self._rewrite_pdf_internal_links(body, permalink_to_anchor))
             page_break_needed = True
         return page_break_needed
@@ -1199,6 +1214,8 @@ class CirclePDFBuilder:
         page_break_needed: bool = False,
     ) -> bool:
         for section in sections:
+            if self.plop_preview:
+                chunks.append(f"# {section['title']}")
             self._append_pdf_anchor(
                 chunks,
                 str(section.get("intro_image") or "").strip(),
@@ -1218,6 +1235,10 @@ class CirclePDFBuilder:
         permalink_to_anchor: Dict[str, str],
         page_break_needed: bool,
     ) -> None:
+        if self.plop_preview:
+            self._render_pdf_sections(chunks, sections, permalink_to_anchor, appendix=True)
+            return
+
         appendix_divider_emitted = False
         for section in sections:
             if not appendix_divider_emitted:
@@ -1256,8 +1277,11 @@ class CirclePDFBuilder:
         permalink_to_anchor: Dict[str, str],
     ) -> None:
         chunks.append(self._latex_hypertarget_block(anchor, prepend_page_break=False))
+        if self.plop_preview:
+            markdown = self._promote_preview_headings(markdown)
         self._append_pdf_markdown(chunks, markdown, permalink_to_anchor)
-        chunks.append("```{=latex}\n\\newpage\n```")
+        if not self.plop_preview:
+            chunks.append("```{=latex}\n\\newpage\n```")
 
     def _append_pdf_back_matter(
         self,
@@ -1266,8 +1290,12 @@ class CirclePDFBuilder:
         anchor: str,
         permalink_to_anchor: Dict[str, str],
     ) -> None:
-        chunks.append(self._latex_hypertarget_block(anchor, prepend_page_break=True))
+        chunks.append(self._latex_hypertarget_block(anchor, prepend_page_break=not self.plop_preview))
         self._append_pdf_markdown(chunks, markdown, permalink_to_anchor)
+
+    @staticmethod
+    def _promote_preview_headings(markdown: str) -> str:
+        return re.sub(r"(?m)^#(?=#{1,5} )", "", markdown)
 
     def _build_pdf_toc(
         self,
@@ -1456,6 +1484,10 @@ class CirclePDFBuilder:
             chunks, core_sections, permalink_to_anchor, page_break_needed=page_break_needed
         )
 
+        if self.plop_preview:
+            discussion_main_markdown = self._promote_preview_headings(discussion_main_markdown)
+            conclusion_main_markdown = self._promote_preview_headings(conclusion_main_markdown)
+
         # Discussion sits between the Moves and the Conclusion in the core content flow.
         self._append_pdf_anchor(chunks, discussion_image, discussion_anchor, page_break_needed)
         page_break_needed = self._append_pdf_markdown(
@@ -1620,7 +1652,7 @@ class CirclePDFBuilder:
         args = [
             "pandoc",
             "--from",
-            "markdown",
+            "markdown-auto_identifiers" if self.plop_preview else "markdown",
             "--to",
             "pdf",
             "--template",
@@ -1674,7 +1706,8 @@ class CirclePDFBuilder:
     ) -> bool:
         """Call pandoc with custom template."""
         try:
-            template_path = self.config_path.parent / "template.tex"
+            template_name = "template-plop-preview.tex" if self.plop_preview else "template.tex"
+            template_path = self.config_path.parent / template_name
             if not template_path.exists():
                 logger.error(f"LaTeX template not found: {template_path}")
                 return False
@@ -1682,6 +1715,10 @@ class CirclePDFBuilder:
             args, framing, abstract, conclusion_main = self._build_pandoc_arguments(
                 template_path, output_path, short_toc
             )
+            if self.plop_preview:
+                keywords = self.config["metadata"]["keywords"]
+                keywords_text = ", ".join(self._escape_latex_text(str(word)) for word in keywords)
+                args += ["-V", "preview_keywords=" + keywords_text]
             logger.info("Calling pandoc with custom template")
             logger.info(f"Template: {template_path}")
             logger.info(f"Framing title: {framing.get('title', 'MISSING')}")
@@ -1699,6 +1736,8 @@ class CirclePDFBuilder:
                 logger.error(f"Pandoc error: {result.stderr.decode('utf-8')}")
                 return False
 
+            if self.plop_preview and result.stderr:
+                logger.warning(result.stderr.decode("utf-8"))
             logger.info(f"PDF generated successfully: {output_path}")
             return True
         except FileNotFoundError:
@@ -1710,6 +1749,22 @@ class CirclePDFBuilder:
         except Exception as error:
             logger.error(f"Error calling pandoc: {error}")
             return False
+
+    def _output_path(self) -> Path:
+        output_cfg = self.config.get("output")
+        if not isinstance(output_cfg, dict):
+            raise ValueError("Config section 'output' must be a mapping/object")
+
+        output_filename = self._require_dict_str(output_cfg, "filename", context="output")
+        output_dir = self._require_dict_str(output_cfg, "directory", context="output")
+
+        out_dir_path = Path(output_dir)
+        if not out_dir_path.is_absolute():
+            out_dir_path = (self.root_dir / out_dir_path).resolve()
+
+        if self.plop_preview:
+            output_filename = f"{Path(output_filename).stem}-plop-preview.pdf"
+        return out_dir_path / output_filename
 
     def build(self) -> bool:
         """Execute the PDF building pipeline."""
@@ -1794,9 +1849,10 @@ class CirclePDFBuilder:
             return False
 
         # Save intermediate markdown for inspection (to /tmp)
-        debug_md_path = (
-            Path(tempfile.gettempdir()) / f"{self.config_path.stem}.debug-intermediate.md"
-        )
+        debug_stem = self.config_path.stem
+        if self.plop_preview:
+            debug_stem += ".plop-preview"
+        debug_md_path = Path(tempfile.gettempdir()) / f"{debug_stem}.debug-intermediate.md"
         try:
             with open(debug_md_path, "w", encoding="utf-8") as f:
                 f.write(markdown_content)
@@ -1806,19 +1862,7 @@ class CirclePDFBuilder:
 
         # Step 3: Generate PDF
         logger.info("Step 3: Generating PDF with custom template...")
-        output_cfg = self.config.get("output")
-        if not isinstance(output_cfg, dict):
-            raise ValueError("Config section 'output' must be a mapping/object")
-
-        output_filename = self._require_dict_str(output_cfg, "filename", context="output")
-        output_dir = self._require_dict_str(output_cfg, "directory", context="output")
-
-        out_dir_path = Path(output_dir)
-        if not out_dir_path.is_absolute():
-            out_dir_path = (self.root_dir / out_dir_path).resolve()
-
-        output_path = out_dir_path / output_filename
-
+        output_path = self._output_path()
         output_path.parent.mkdir(parents=True, exist_ok=True)
 
         success = self._call_pandoc(markdown_content, output_path, short_toc=short_toc)
@@ -1838,19 +1882,14 @@ def main() -> None:
     script_dir = Path(__file__).parent
     workspace_root = script_dir.parent
 
-    # Require an explicit config path.
-    # Example: python3 scripts/build-pdf.py scripts/plop.paper.config.yaml
-    if len(sys.argv) <= 1:
-        logger.error(
-            "Missing config file argument. Usage: python3 scripts/build-pdf.py <config.yaml>"
-        )
-        raise SystemExit(2)
+    parser = argparse.ArgumentParser(description="Build the Circle3 paper PDF")
+    parser.add_argument("config", type=Path)
+    parser.add_argument("--plop-preview", action="store_true")
+    args = parser.parse_args()
 
-    config_path = Path(sys.argv[1])
-    if not config_path.is_absolute():
-        config_path = (Path.cwd() / config_path).resolve()
-
-    builder = CirclePDFBuilder(str(config_path), str(workspace_root))
+    builder = CirclePDFBuilder(
+        str(args.config.resolve()), str(workspace_root), plop_preview=args.plop_preview
+    )
     success = builder.build()
 
     raise SystemExit(0 if success else 1)

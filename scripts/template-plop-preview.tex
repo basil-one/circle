@@ -1,0 +1,56 @@
+% Keep the current LaTeX initialization hooks. The legacy class replaces them.
+\let\CircleKernelDocument\document
+\documentclass[prodmode,hillsideplop]{acmlarge}
+\let\document\CircleKernelDocument
+\usepackage{fontspec}
+% Use Unicode text fonts with the class's sans-serif treatment and geometry.
+\setsansfont{Noto Sans}
+\usepackage{etoolbox}
+\usepackage{needspace}
+% The class hides its abstract when ACM categories are absent.
+\makeatletter
+\patchcmd{\maketitle}{\ifx\@categories\@empty}%
+  {\ifx\@categories\@empty
+    \vskip 8.5pt {\footnotesize \box\@abstract} \vskip 4pt\relax}%
+  {}{\PackageError{circle-plop-preview}{Cannot restore class abstract}{}}
+\makeatother
+\usepackage{hyperref}
+\hypersetup{hidelinks,pdftitle={$title$},pdfauthor={$author$},
+  pdfsubject={PLoP edition preview}}
+
+\setcounter{secnumdepth}{2}
+\newcommand{\CirclePreviewKeepWithHeading}{\Needspace{.28\textheight}}
+\providecommand{\tightlist}{\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+\newcommand{\CirclePreviewImage}[1]{%
+  \begin{center}
+    \includegraphics[width=.7\linewidth,height=.21\textheight,keepaspectratio]{#1}%
+  \end{center}%
+}
+
+\title{$framing_title$ -- $framing_subtitle$}
+\author{$author$}
+\begin{document}
+\begin{abstract}
+\hypertarget{$framing_abstract_anchor$}{}\textbf{$framing_abstract_label$}. $framing_abstract$
+\end{abstract}
+\keywords{$preview_keywords$}
+
+% The class expects \copyr even when conference rights have yet to be supplied.
+\copyr{}
+\maketitle
+\noindent\textbf{PLoP edition preview}\par
+\noindent $date$\quad \href{mailto:$email$}{$email$}\quad \href{$url$}{$url$}\par
+$if(copyright_notice)$
+\noindent{\footnotesize
+© $copyright_notice_year$ $copyright_notice_holder$.
+Original content licensed under \href{$copyright_notice_license_url$}{$copyright_notice_license_name$}.
+$copyright_notice_additional_text$\par}
+$endif$
+
+\begin{center}
+\includegraphics[width=.35\linewidth,height=.14\textheight,keepaspectratio]{$framing_image_1$}\quad
+\includegraphics[width=.35\linewidth,height=.14\textheight,keepaspectratio]{$framing_image_2$}
+\end{center}
+
+$body$
+\end{document}

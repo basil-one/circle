@@ -219,10 +219,13 @@ test('all twelve current Common, Site, and Paper checks have substantive evidenc
   assert.match(siteBuild, /test ! -e _site\/tests/);
 });
 
-test('manual paper preview only builds and uploads the shared PDF', async () => {
+test('manual paper preview builds both PDFs from the shared manuscript', async () => {
   const yaml = await readFile(new URL('../../.github/workflows/paper-preview.yml', import.meta.url), 'utf8');
   assert.match(yaml, /run: bash scripts\/build-paper-pdf\.sh/);
   assert.match(yaml, /name: circle3-paper-preview/);
+  assert.match(yaml, /run: bash scripts\/paper\/build_plop_preview\.sh/);
+  assert.match(yaml, /name: circle3-paper-plop-preview/);
+  assert.match(yaml, /path: assets\/pdfs\/circle3-paper-plop-preview\.pdf/);
   assert.match(yaml, /actions\/upload-artifact@v7/);
   assert.doesNotMatch(yaml, /paper-build-integrity\.yml|check_paper_content|quality-pulse/);
 });

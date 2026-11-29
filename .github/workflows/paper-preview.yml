@@ -29,4 +29,18 @@ jobs:
       - name: Link preview from workflow summary
         env:
           ARTIFACT_URL: ${{ steps.upload.outputs.artifact-url }}
-        run: echo "[Download the preview PDF]($ARTIFACT_URL)" >> "$GITHUB_STEP_SUMMARY"
+        run: echo "[Download the illustrated author-edition PDF]($ARTIFACT_URL)" >> "$GITHUB_STEP_SUMMARY"
+      - name: Build PLoP edition preview
+        run: bash scripts/paper/build_plop_preview.sh
+      - name: Upload PLoP edition preview
+        id: upload-plop
+        uses: actions/upload-artifact@v7
+        with:
+          name: circle3-paper-plop-preview
+          path: assets/pdfs/circle3-paper-plop-preview.pdf
+          if-no-files-found: error
+          retention-days: 30
+      - name: Link PLoP edition from workflow summary
+        env:
+          ARTIFACT_URL: ${{ steps.upload-plop.outputs.artifact-url }}
+        run: echo "[Download the PLoP edition preview PDF]($ARTIFACT_URL)" >> "$GITHUB_STEP_SUMMARY"
