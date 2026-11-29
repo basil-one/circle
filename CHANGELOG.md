@@ -9,6 +9,7 @@ For licensing, see `LICENSE.md`.
 ## [Unreleased]
 
 ### Changed
+- Calibrated mobile performance budgets by measurement context and verified blocking of synthetic analytics collection.
 - Isolated external analytics from pull-request performance measurements while preserving full-experience monitoring and compatible baseline comparisons.
 - Consolidated Quality Pulse around same-cycle evidence and combined rendering diagnostics with the browser suite.
 

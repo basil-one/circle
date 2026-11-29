@@ -14,6 +14,7 @@ import {
   finalizePerformanceAssessment,
   performanceMeasurementContexts,
   resolveMeasurementContext,
+  sameAnalyticsCollectionConditions,
   summaryMeasurementContext
 } from './performance_policy.mjs';
 
@@ -405,7 +406,8 @@ function buildComparison(current, reference, dailyHistory) {
     ? dailyHistory
     : { status: 'unavailable', reason: 'Rolling history uses full-experience scheduled-main runs.', summaries: [], skipped: [] };
   const compatibleHistory = history.summaries.filter((summary) =>
-    sameMeasurementEnvironment(current, summary)
+    sameMeasurementEnvironment(current, summary) &&
+    sameAnalyticsCollectionConditions(current, summary, measurementContext)
   );
   const comparisonHistory = {
     ...history,
@@ -418,7 +420,7 @@ function buildComparison(current, reference, dailyHistory) {
       ? history.reason
       : compatibleHistory.length === historyLimit
         ? undefined
-        : `${compatibleHistory.length} of ${historyLimit} recent successful daily-main summaries match the current environment (Ruby and Node major.minor; other versions exact).`
+        : `${compatibleHistory.length} of ${historyLimit} recent successful daily-main summaries match the current environment and analytics collection blocking (Ruby and Node major.minor; other versions exact).`
   };
   comparisonHistory.summaries = compatibleHistory;
   const rolling = compatibleHistory.length === historyLimit
@@ -427,7 +429,8 @@ function buildComparison(current, reference, dailyHistory) {
   const currentResults = getResults(current);
   const referenceReady = referenceIsReady(reference) ? reference : undefined;
   const readyReference = referenceReady &&
-    sameMeasurementEnvironment(current, referenceReady)
+    sameMeasurementEnvironment(current, referenceReady) &&
+    sameAnalyticsCollectionConditions(current, referenceReady, measurementContext)
     ? referenceReady
     : undefined;
   const referenceResults = getResults(readyReference);
@@ -436,9 +439,12 @@ function buildComparison(current, reference, dailyHistory) {
     : referenceReady
       ? summaryMeasurementContext(referenceReady) !== measurementContext
         ? 'The reviewed fixed reference uses a different measurement context.'
-        : 'The reviewed fixed reference is incompatible with the current tool or runner environment.'
+        : !sameMeasurementEnvironment(current, referenceReady)
+          ? 'The reviewed fixed reference is incompatible with the current tool or runner environment.'
+          : 'The reviewed fixed reference uses different analytics collection blocking.'
       : `No complete reviewed successful main reference is available for the ${measurementContext} context.`;
   const performanceAssessment = assessPerformance(
+    measurementContext,
     current.results,
     readyReference ? reference.results : [],
     Boolean(readyReference),
@@ -606,7 +612,7 @@ function finalizeComparison(reportDirectory, confirmationDirectory) {
     throw new Error('Initial measurement or comparison evidence has incomplete or inconsistent source or context.');
   }
   const initialPolicy = comparison.policy;
-  if (!initialPolicy) {
+  if (initialPolicy?.measurementContext !== measurementContext) {
     throw new Error('Performance policy assessment is unavailable; this safeguard cannot pass.');
   }
   if (initialPolicy.initialViolations.length === 0) {
