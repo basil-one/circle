@@ -105,7 +105,7 @@ the same configuration and manuscript as the illustrated edition. The script
 downloads the [Hillside TeX bundle](https://hillside.net/conferences/plop-paper-template),
 checks its SHA-256, and uses its `acmlarge.cls` from a temporary directory. The companion uses the class's 630 × 810 pt page size (8.75 × 11.25 in), matching
 the supplied sample. It keeps the class's body measure and uses standalone
-pattern headings, inline artwork, linked bookmarks, the manuscript's numbered
+pattern headings, numbered top/page artwork floats, linked bookmarks, the manuscript's numbered
 references and the existing rights notice. The staged class skips its empty
 rights footnote and the template uses the modern LaTeX initialization hooks.
 Conference citation and rights fields await venue guidance.
@@ -121,7 +121,7 @@ See [Quality Stance](../.github/QUALITY.md#capabilities-in-operation) for the co
 - **[Paper: Preview](../.github/workflows/paper-preview.yml)** — Builds both editions on demand and uploads separate preview artifacts.
 - **[Release Publish](../.github/workflows/release-publish.yml)** — Publishes a versioned milestone and its reviewed paper. Follow the [release conventions](../.github/CONVENTIONS.md#changelog-and-releases).
 
-Releases through v0.3.3 have the original author-edition pair. Subsequent
+Releases through v0.3.4 have the original author-edition pair. Subsequent
 releases include `circle3-paper.pdf` and `circle3-paper-plop.pdf` as stable
 downloads, plus `circle3-paper-vX.Y.Z.pdf` and `circle3-paper-plop-vX.Y.Z.pdf`
 as archival downloads. Each edition's pair must be byte-identical. The site

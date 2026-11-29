@@ -49,6 +49,7 @@ jobs:
         if: ${{ always() && steps.build.outcome == 'success' }}
         env:
           PAPER_PDF_PATH: assets/pdfs/circle3-paper.pdf
+          PAPER_PLOP_PDF_PATH: assets/pdfs/circle3-paper-plop.pdf
         run: python3 -m unittest discover -s tests/paper -p 'test_content.py' -v
       - name: Upload content findings
         id: upload

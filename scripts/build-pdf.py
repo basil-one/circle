@@ -1173,22 +1173,25 @@ class CirclePDFBuilder:
                 self._latex_hypertarget_block(anchor, prepend_page_break=page_break_needed)
             )
 
-    def _preview_opening(self, markdown: str, image: str, anchor: str) -> str:
-        """Keep the opening heading, illustration and lead text together."""
-        first, separator, rest = markdown.partition("\n")
-        if not first.startswith("#"):
+    def _preview_opening(
+        self, markdown: str, anchor: str, artwork: str = "", *, lead_before_artwork: bool = False
+    ) -> str:
+        """Place the heading and lead before artwork enters the float queue."""
+        heading, _, rest = markdown.strip().partition("\n")
+        if not heading.startswith("#"):
             raise ValueError(f"Expected an opening heading for {anchor}")
-        space = r"\Needspace{.42\textheight}" if image else r"\Needspace{4\baselineskip}"
         chunks = [
-            "```{=latex}\n" + space + "\n```",
+            "```{=latex}\n\\Needspace{6\\baselineskip}\n```",
             self._latex_hypertarget_block(anchor, prepend_page_break=False),
-            first,
+            heading,
         ]
-        if image:
-            chunks.append("```{=latex}\n" + rf"\CirclePreviewImage{{{image}}}" + "\n```")
-        if separator:
-            chunks.append(rest)
-        return "\n\n".join(chunks)
+        if artwork and lead_before_artwork:
+            lead, _, rest = rest.strip().partition("\n\n")
+            chunks.append(lead)
+        if artwork:
+            chunks.append("```{=latex}\n" + artwork + "\n```")
+        chunks.append(rest)
+        return "\n\n".join(chunk for chunk in chunks if chunk.strip())
 
     def _render_pdf_patterns(
         self,
@@ -1205,7 +1208,10 @@ class CirclePDFBuilder:
             )
             if self.plop_preview:
                 body = re.sub(r"(?m)^#{1,5}(?= )", r"#\g<0>", body)
-                chunks.append(self._preview_opening(body, image, anchor))
+                artwork = rf"\CirclePreviewImage{{{image}}}" if image else ""
+                chunks.append(
+                    self._preview_opening(body, anchor, artwork, lead_before_artwork=True)
+                )
             else:
                 self._append_pdf_anchor(chunks, image, anchor, page_break_needed)
                 chunks.append(body)
@@ -1225,7 +1231,8 @@ class CirclePDFBuilder:
             image = str(section.get("intro_image") or "").strip()
             anchor = str(section["anchor"])
             if self.plop_preview:
-                chunks.append(self._preview_opening(f"# {section['title']}", image, anchor))
+                artwork = rf"\CirclePreviewImage{{{image}}}" if image else ""
+                chunks.append(self._preview_opening(f"# {section['title']}", anchor, artwork))
             else:
                 self._append_pdf_anchor(chunks, image, anchor, page_break_needed, appendix=appendix)
             page_break_needed = self._render_pdf_patterns(
@@ -1241,6 +1248,8 @@ class CirclePDFBuilder:
         page_break_needed: bool,
     ) -> None:
         if self.plop_preview:
+            if sections:
+                chunks.append("```{=latex}\n\\CircleLensAppendix\n```")
             self._render_pdf_sections(chunks, sections, permalink_to_anchor, appendix=True)
             return
 
@@ -1281,11 +1290,17 @@ class CirclePDFBuilder:
         anchor: str,
         permalink_to_anchor: Dict[str, str],
     ) -> None:
-        chunks.append(self._latex_hypertarget_block(anchor, prepend_page_break=False))
         if self.plop_preview:
             markdown = self._promote_preview_headings(markdown)
-        self._append_pdf_markdown(chunks, markdown, permalink_to_anchor)
-        if not self.plop_preview:
+            cleaned = self._clean_pdf_markdown(markdown, permalink_to_anchor)
+            chunks.append(
+                self._preview_opening(
+                    cleaned, anchor, r"\CircleIntroIllustrations", lead_before_artwork=True
+                )
+            )
+        else:
+            chunks.append(self._latex_hypertarget_block(anchor, prepend_page_break=False))
+            self._append_pdf_markdown(chunks, markdown, permalink_to_anchor)
             chunks.append("```{=latex}\n\\newpage\n```")
 
     def _append_pdf_back_matter(
@@ -1298,7 +1313,12 @@ class CirclePDFBuilder:
         if self.plop_preview:
             markdown = re.sub(r"(?m)^(# .+)$", r"\1 {.unnumbered}", markdown)
             cleaned = self._clean_pdf_markdown(markdown, permalink_to_anchor)
-            chunks.append(self._preview_opening(cleaned, "", anchor))
+            acknowledgements = re.compile(r"(?m)^(# Acknowledgements \{\.unnumbered\})$")
+            cleaned = acknowledgements.sub(
+                lambda match: "```{=latex}\n\\Needspace{10\\baselineskip}\n```\n\n" + match[0],
+                cleaned,
+            )
+            chunks.append(self._preview_opening(cleaned, anchor))
         else:
             chunks.append(self._latex_hypertarget_block(anchor, prepend_page_break=True))
             self._append_pdf_markdown(chunks, markdown, permalink_to_anchor)
@@ -1501,7 +1521,10 @@ class CirclePDFBuilder:
             if self.plop_preview:
                 manuscript = self._promote_preview_headings(manuscript)
                 cleaned = self._clean_pdf_markdown(manuscript, permalink_to_anchor)
-                chunks.append(self._preview_opening(cleaned, image, anchor))
+                artwork = rf"\CirclePreviewImage[.35\textheight]{{{image}}}" if image else ""
+                chunks.append(
+                    self._preview_opening(cleaned, anchor, artwork, lead_before_artwork=True)
+                )
             else:
                 self._append_pdf_anchor(chunks, image, anchor, page_break_needed)
                 page_break_needed = self._append_pdf_markdown(

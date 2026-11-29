@@ -7,6 +7,7 @@
 \setsansfont{Noto Sans}
 \usepackage{etoolbox}
 \usepackage{needspace}
+\usepackage{flafter}
 % The class hides its abstract when ACM categories are absent.
 \makeatletter
 \patchcmd{\maketitle}{\ifx\@categories\@empty}%
@@ -19,6 +20,13 @@
 \renewcommand{\subsubsection}{\@ucheadfalse
   \@startsection{subsubsection}{3}{\z@}{-6pt plus -2pt}{2pt}%
     {\reset@font\normalsize\sffamily\bfseries}}
+% The class appends a full stop to run-in headings. Appendix prompts stand
+% on their own lines and retain the punctuation written in the manuscript.
+\newcommand{\CircleLensAppendix}{%
+  \appendix
+  \renewcommand{\paragraph}{\@ucheadfalse
+    \@startsection{paragraph}{4}{\z@}{-4pt plus -1pt}{1pt}%
+      {\reset@font\normalsize\itshape}}}
 \makeatother
 \usepackage{xurl}
 \usepackage{hyperref}
@@ -36,10 +44,24 @@
   \setlength{\leftmargin}{1.55em}%
   \setlength{\labelwidth}{\dimexpr\leftmargin-\labelsep\relax}}}
 \providecommand{\tightlist}{\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}}
-\newcommand{\CirclePreviewImage}[1]{%
-  \begin{center}
-    \includegraphics[width=.86\linewidth,height=.32\textheight,keepaspectratio]{#1}%
-  \end{center}%
+% The bundled author guide places figures at the top or on float pages.
+\newcommand{\CirclePreviewImage}[2][.38\textheight]{%
+  \begin{figure}[tp]
+    \centering
+    \includegraphics[width=\linewidth,height=#1,keepaspectratio]{#2}%
+    \nocaption
+  \end{figure}%
+}
+
+% Supply the two author-cover illustrations as a body figure after the
+% introduction has started. Keep publication metadata in the class title block.
+\newcommand{\CircleIntroIllustrations}{%
+  \begin{figure}[tp]
+    \centering
+    \includegraphics[width=.465\linewidth]{$framing_image_1$}\hfill
+    \includegraphics[width=.465\linewidth]{$framing_image_2$}
+    \nocaption
+  \end{figure}%
 }
 
 \title{$framing_title$ -- $framing_subtitle$}
@@ -62,11 +84,6 @@ $if(copyright_notice)$
 Original content licensed under \href{$copyright_notice_license_url$}{$copyright_notice_license_name$}.
 $copyright_notice_additional_text$\par}
 $endif$
-
-\begin{center}
-\includegraphics[width=.465\linewidth,keepaspectratio]{$framing_image_1$}\hfill
-\includegraphics[width=.465\linewidth,keepaspectratio]{$framing_image_2$}
-\end{center}
 
 $body$
 \end{document}

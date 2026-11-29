@@ -199,5 +199,17 @@ class ActualPaperTests(unittest.TestCase):
         self.assertTrue(any(f"reference {number} number" in error for error in errors))
 
 
+@unittest.skipUnless(os.environ.get("PAPER_PLOP_PDF_PATH"), "requires same-cycle PLoP PDF")
+class ActualPlopPaperTests(unittest.TestCase):
+    def test_lens_questions_keep_source_punctuation(self):
+        pdf = os.environ["PAPER_PLOP_PDF_PATH"]
+        rendered = content.run_tool(["pdftotext", "-layout", pdf, "-"])
+        for path in sorted((ROOT / "_lenses").glob("*.md")):
+            headings = re.findall(r"(?m)^### (.+\?)\s*$", path.read_text(encoding="utf-8"))
+            for heading in headings:
+                with self.subTest(lens=path.name, heading=heading):
+                    self.assertRegex(rendered, rf"(?m)^\s*{re.escape(heading)}\s*$")
+
+
 if __name__ == "__main__":
     unittest.main()

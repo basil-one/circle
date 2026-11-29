@@ -240,8 +240,14 @@ class AssetPublicationTests(unittest.TestCase):
                 self.assertEqual(fixture.operations, operations)
                 self.assertEqual(list(fixture.contents.values()), [PDF_BYTES, PDF_BYTES])
 
+    def test_published_v034_still_has_the_author_only_pair(self):
+        self.assertEqual(
+            release.asset_pairs("v0.3.4"),
+            [("circle3-paper.pdf", "circle3-paper-v0.3.4.pdf")],
+        )
+
     def test_dual_edition_draft_requires_both_builds_and_resumes_by_edition(self):
-        tag = "v0.3.4"
+        tag = "v0.3.5"
         pairs = release.asset_pairs(tag)
         author_stable, author_versioned = pairs[0]
         plop_stable, plop_versioned = pairs[1]
@@ -268,7 +274,7 @@ class AssetPublicationTests(unittest.TestCase):
         self.assertEqual(fixture.operations[-1], ("publish", tag))
 
     def test_fresh_dual_edition_release_refuses_missing_or_mislabeled_companion(self):
-        tag = "v0.3.4"
+        tag = "v0.3.5"
         fixture = DraftFixture(tag=tag)
         with (
             tempfile.TemporaryDirectory() as directory,

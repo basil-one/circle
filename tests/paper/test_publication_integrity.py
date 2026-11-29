@@ -219,7 +219,7 @@ class PublicationTests(unittest.TestCase):
             publication.check_publication()
 
     def test_modern_release_checks_both_pairs_and_reports_missing_companion(self):
-        tag = "v0.3.4"
+        tag = "v0.3.5"
         author, plop = publication.asset_pairs(tag)
         plop_bytes = b"companion PDF fixture"
         self.downloads = {**dict.fromkeys(author, PDF), **dict.fromkeys(plop, plop_bytes)}

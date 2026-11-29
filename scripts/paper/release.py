@@ -193,7 +193,7 @@ def git_tags() -> list[str]:
     return result.stdout.splitlines()
 
 
-LAST_AUTHOR_ONLY = (0, 3, 3)
+LAST_AUTHOR_ONLY = (0, 3, 4)
 AUTHOR_PDF = "circle3-paper.pdf"
 PLOP_PDF = "circle3-paper-plop.pdf"
 PLOP_SUBJECT = "PLoP edition – proceedings format"
