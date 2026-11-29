@@ -8,6 +8,8 @@ For licensing, see `LICENSE.md`.
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-11-29
+
 ### Changed
 - Acknowledged the earlier collaborative **Circle Communities** pattern in the InnerSource Commons library as an influence on Circle3, including its coauthors and Initial-stage status.
 
@@ -191,7 +193,8 @@ For licensing, see `LICENSE.md`.
 3. Fit: Do the Lenses belong in the submission, and is the framing clear for a PLoP/PLoPCon workshop?
 
 
-[Unreleased]: https://github.com/basil-one/circle/compare/v0.3.2...HEAD
+[Unreleased]: https://github.com/basil-one/circle/compare/v0.3.3...HEAD
+[0.3.3]: https://github.com/basil-one/circle/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/basil-one/circle/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/basil-one/circle/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/basil-one/circle/compare/v0.2.2...v0.3.0
