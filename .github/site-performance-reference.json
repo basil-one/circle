@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
   "complete": true,
-  "capturedAt": "2026-11-26T13:09:47.365Z",
+  "capturedAt": "2026-11-29T00:16:46.475Z",
   "source": {
     "eventName": "workflow_dispatch",
     "branch": "main",
-    "sha": "d98f58720d47b12748031b672a9ae5f42746b474",
-    "runId": "45825581908",
-    "runUrl": "https://github.com/basil-one/circle/actions/runs/45825581908"
+    "sha": "a78dbd9aa4316ce93b87daae0826a7b2eac86994",
+    "runId": "46205187891",
+    "runUrl": "https://github.com/basil-one/circle/actions/runs/46205187891"
   },
   "coverage": {
     "routeCount": 4,
@@ -31,11 +31,19 @@
     "site": "Jekyll production build served locally",
     "mobile": "Lighthouse default mobile configuration",
     "desktop": "Lighthouse desktop preset",
+    "measurementContext": "full-experience",
+    "analyticsBlockedUrlPatterns": [
+      "*google-analytics.com/*/collect*",
+      "*google-analytics.com/collect*",
+      "*://www.google.com/g/collect*",
+      "*://www.googletagmanager.com/td*"
+    ],
+    "externalAnalyticsScriptsBlocked": false,
     "analyticsCollectionBlocked": true,
     "labOnly": true
   },
   "timing": {
-    "measurementSeconds": 260.217
+    "measurementSeconds": 261.478
   },
   "firstPartyAssets": [
     {
@@ -52,7 +60,7 @@
       "source": "https://www.googletagmanager.com/gtag/js",
       "samples": 8,
       "successful": 8,
-      "medianTransferBytes": 183293
+      "medianTransferBytes": 183287
     }
   ],
   "results": [
@@ -60,10 +68,10 @@
       "route": "/",
       "formFactor": "mobile",
       "values": {
-        "first-contentful-paint": 905.7882,
-        "largest-contentful-paint": 2255.7882,
-        "speed-index": 905.7882,
-        "total-blocking-time": 149.5,
+        "first-contentful-paint": 906.8085000000001,
+        "largest-contentful-paint": 2256.8085,
+        "speed-index": 906.8085000000001,
+        "total-blocking-time": 154,
         "cumulative-layout-shift": 0
       }
     },
@@ -71,10 +79,10 @@
       "route": "/",
       "formFactor": "desktop",
       "values": {
-        "first-contentful-paint": 246.80509999999998,
-        "largest-contentful-paint": 728.26495,
-        "speed-index": 246.80509999999998,
-        "total-blocking-time": 7,
+        "first-contentful-paint": 247.9814,
+        "largest-contentful-paint": 720.3706,
+        "speed-index": 247.9814,
+        "total-blocking-time": 9,
         "cumulative-layout-shift": 0
       }
     },
@@ -82,10 +90,10 @@
       "route": "/moves/",
       "formFactor": "mobile",
       "values": {
-        "first-contentful-paint": 907.8471999999999,
-        "largest-contentful-paint": 2257.8472,
-        "speed-index": 907.8471999999999,
-        "total-blocking-time": 147.5,
+        "first-contentful-paint": 905.0522000000001,
+        "largest-contentful-paint": 2255.0522,
+        "speed-index": 905.0522000000001,
+        "total-blocking-time": 160,
         "cumulative-layout-shift": 0
       }
     },
@@ -93,10 +101,10 @@
       "route": "/moves/",
       "formFactor": "desktop",
       "values": {
-        "first-contentful-paint": 245.9651,
-        "largest-contentful-paint": 485.9651,
-        "speed-index": 245.9651,
-        "total-blocking-time": 5,
+        "first-contentful-paint": 246.4957,
+        "largest-contentful-paint": 486.4957,
+        "speed-index": 246.4957,
+        "total-blocking-time": 6.5,
         "cumulative-layout-shift": 0
       }
     },
@@ -104,10 +112,10 @@
       "route": "/lenses/",
       "formFactor": "mobile",
       "values": {
-        "first-contentful-paint": 906.1106,
-        "largest-contentful-paint": 2256.1106,
-        "speed-index": 906.1106,
-        "total-blocking-time": 151,
+        "first-contentful-paint": 906.4060999999999,
+        "largest-contentful-paint": 2256.4061,
+        "speed-index": 906.4060999999999,
+        "total-blocking-time": 153,
         "cumulative-layout-shift": 0
       }
     },
@@ -115,10 +123,10 @@
       "route": "/lenses/",
       "formFactor": "desktop",
       "values": {
-        "first-contentful-paint": 246.0616,
-        "largest-contentful-paint": 723.8041000000001,
-        "speed-index": 246.0616,
-        "total-blocking-time": 5.5,
+        "first-contentful-paint": 246.8598,
+        "largest-contentful-paint": 488.4165,
+        "speed-index": 246.8598,
+        "total-blocking-time": 6.5,
         "cumulative-layout-shift": 0
       }
     },
@@ -126,10 +134,10 @@
       "route": "/method/",
       "formFactor": "mobile",
       "values": {
-        "first-contentful-paint": 905.3307,
-        "largest-contentful-paint": 2405.3307,
-        "speed-index": 905.3307,
-        "total-blocking-time": 146,
+        "first-contentful-paint": 905.5786,
+        "largest-contentful-paint": 2405.5786,
+        "speed-index": 905.5786,
+        "total-blocking-time": 151.5,
         "cumulative-layout-shift": 0
       }
     },
@@ -137,10 +145,10 @@
       "route": "/method/",
       "formFactor": "desktop",
       "values": {
-        "first-contentful-paint": 248.5125,
-        "largest-contentful-paint": 488.5125,
-        "speed-index": 248.5125,
-        "total-blocking-time": 5.5,
+        "first-contentful-paint": 249.628,
+        "largest-contentful-paint": 489.628,
+        "speed-index": 249.628,
+        "total-blocking-time": 6.5,
         "cumulative-layout-shift": 0
       }
     }
