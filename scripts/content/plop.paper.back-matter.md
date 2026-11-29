@@ -9,7 +9,7 @@
 - **PLoP 2026 Shepherding and Writers' Workshop:** Thanks to Sae Adachi for shepherding this paper, to Ava Vranic for moderating the PLoP 2026 Group 2 (Pine) Writers' Workshop, and to Ted M. Young, Mary Tedeschi, Mary Lynn Manns, Ceci Fernandes, and Mircea Lungu for their thoughtful questions, perspectives, and feedback.
 - **Special thanks:** To Mary Lynn Manns for the introduction to the PLoP community, encouragement to submit this paper, and generous guidance and support before, during, and after the workshop.
 - **Drafting and editing:** ChatGPT assisted with drafting and editing; the author reviewed and finalized the text.
-- **Images:** Images were primarily generated with ChatGPT and curated or edited by the author.
+- **Images:** Images were collaboratively generated with ChatGPT and curated or edited by the author.
 - **Packaging:** GitHub Copilot and Codex primarily assisted with technical preparation and publication.
 - **Practice influences:**
   - Earlier collaborative work on the [Circle Communities](https://github.com/InnerSourceCommons/InnerSourcePatterns/blob/main/patterns/1-initial/circle-communities.md) pattern in the InnerSource Commons pattern library informed the development of Circle3, particularly the use of recurring dialogue to connect people across organizational boundaries. The pattern remains in the library's Initial stage and was coauthored with Addie Girouard, Bill Westfall, Jim Manzzullo, Jeremy McMillan, and AnuOlu Balogun.
