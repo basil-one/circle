@@ -8,6 +8,9 @@ For licensing, see `LICENSE.md`.
 
 ## [Unreleased]
 
+### Changed
+- Acknowledged the earlier collaborative **Circle Communities** pattern in the InnerSource Commons library as an influence on Circle3, including its coauthors and Initial-stage status.
+
 ## [0.3.2] - 2026-11-29
 
 ### Changed
