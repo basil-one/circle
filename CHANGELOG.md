@@ -8,6 +8,8 @@ For licensing, see `LICENSE.md`.
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-11-29
+
 ### Changed
 - Calibrated mobile performance budgets by measurement context and verified blocking of synthetic analytics collection.
 - Isolated external analytics from pull-request performance measurements while preserving full-experience monitoring and compatible baseline comparisons.
@@ -186,7 +188,8 @@ For licensing, see `LICENSE.md`.
 3. Fit: Do the Lenses belong in the submission, and is the framing clear for a PLoP/PLoPCon workshop?
 
 
-[Unreleased]: https://github.com/basil-one/circle/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/basil-one/circle/compare/v0.3.2...HEAD
+[0.3.2]: https://github.com/basil-one/circle/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/basil-one/circle/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/basil-one/circle/compare/v0.2.2...v0.3.0
 [0.2.2]: https://github.com/basil-one/circle/compare/v0.2.1...v0.2.2
