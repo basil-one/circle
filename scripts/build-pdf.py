@@ -1215,6 +1215,7 @@ class CirclePDFBuilder:
     ) -> bool:
         for section in sections:
             if self.plop_preview:
+                chunks.append("```{=latex}\n" + r"\CirclePreviewKeepWithSection" + "\n```")
                 chunks.append(f"# {section['title']}")
             self._append_pdf_anchor(
                 chunks,
