@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from scripts.paper import publication_integrity as publication
+from scripts.paper.release import PLOP_SUBJECT
 
 MAIN = "a" * 40
 PUBLISHED = "b" * 40
@@ -225,9 +226,7 @@ class PublicationTests(unittest.TestCase):
         self.downloads = {**dict.fromkeys(author, PDF), **dict.fromkeys(plop, plop_bytes)}
         release = {"assets": [asset(name, data) for name, data in self.downloads.items()]}
         selected = publication.asset_metadata(release, tag)
-        self.inspector.return_value.stdout = (
-            b"Subject: PLoP edition \xe2\x80\x93 proceedings format"
-        )
+        self.inspector.return_value.stdout = f"Subject: {PLOP_SUBJECT}".encode()
         publication.verify_public_pdfs(tag, selected)
         self.assertEqual(self.inspector.call_count, 4)
         release["assets"].pop()

@@ -74,13 +74,13 @@ jobs:
             echo "Any failed or unavailable step requires inspection of its logs and a rerun."
             echo
             if [ -n "$ARTIFACT_URL" ]; then
-              echo "[Download the preview PDF]($ARTIFACT_URL)"
+              echo "[Author edition — Illustrated]($ARTIFACT_URL)"
             else
               echo "Preview PDF unavailable."
             fi
             if [ -n "$PLOP_ARTIFACT_URL" ]; then
-              echo "[Download the PLoP preview PDF]($PLOP_ARTIFACT_URL)"
+              echo "[Academic edition — Draft proceedings format]($PLOP_ARTIFACT_URL)"
             else
-              echo "PLoP preview PDF unavailable."
+              echo "Academic edition preview PDF unavailable."
             fi
           } >> "$GITHUB_STEP_SUMMARY"

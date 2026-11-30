@@ -161,10 +161,10 @@ test("the Paper page presents both editions and available downloads in order", a
   const downloads = page.locator("main li");
   const published = process.env.PAPER_PLOP_AVAILABLE === "true";
   await expect(downloads).toHaveText([
-    "Author edition — illustrated",
+    "Author edition — Illustrated",
     published
-      ? "PLoP edition — proceedings format"
-      : "PLoP edition — proceedings format (available after publication)",
+      ? "Academic edition — Draft proceedings format"
+      : "Academic edition — Draft proceedings format (available after publication)",
   ]);
   const base = "https://github.com/basil-one/circle/releases/latest/download/";
   await expect(downloads.nth(0).getByRole("link")).toHaveAttribute(

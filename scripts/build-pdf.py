@@ -456,6 +456,10 @@ class CirclePDFBuilder:
         back_matter_markdown = self._get_markdown_content(
             body, inline_key="back_matter", file_key="back_matter_file"
         )
+        if self.plop_preview:
+            back_matter_markdown = back_matter_markdown.replace(
+                "- **Images:**", "- **Images in the illustrated Author edition:**", 1
+            )
         back_matter_label = self._require_dict_str(body, "back_matter_label", context="body")
         raw_anchor = self._require_dict_str(body, "back_matter_anchor", context="body")
         back_matter_anchor = self._latex_id(raw_anchor, default="references")
@@ -1183,12 +1187,55 @@ class CirclePDFBuilder:
             )
         )
 
+    @staticmethod
+    def _link_preview_lens_resources(body: str, permalink_to_anchor: Dict[str, str]) -> str:
+        destinations = {
+            f"#{anchor}"
+            for route, anchor in permalink_to_anchor.items()
+            if route.startswith("/lenses/")
+        }
+
+        def link_heading(match: re.Match[str]) -> str:
+            heading, description, target = match.groups()
+            if target not in destinations:
+                return match[0]
+            return f"#### [{heading}]({target})\n\n{description}"
+
+        return re.sub(
+            r"(?m)^#### ([^\n]+)\n\n([^\n]+)\n\n- \[Explore\]\((#[^\n)]+)\)$",
+            link_heading,
+            body,
+        )
+
+    @staticmethod
+    def _format_preview_lens(body: str) -> str:
+        body = re.sub(r"(?m)^#### (\d+\. .+)$", r"#### **\1**", body)
+        # Keep the existing italic questions and give bare reflection questions the same treatment.
+        body = re.sub(
+            r"(?<=\n\n)(\*[^*\n]+\?\*|(?:What|Which) [^\n]+\?)(?=\n\n|\Z)",
+            lambda match: (
+                "```{=latex}\n\\Needspace{2\\baselineskip}\n```\n\n"
+                + (match[0] if match[0].startswith("*") else f"*{match[0]}*")
+            ),
+            body,
+        )
+
+        # Keep the last orientation in the Paradigm exercise with its follow-up question.
+        return re.sub(
+            r"(?m)^(\*\*Generative\*\* — [^\n]+\n\n)(?=```\{=latex\}\n"
+            r"\\Needspace\{2\\baselineskip\}\n```\n\n\*What paradigm seems most present\?\*)",
+            lambda match: "```{=latex}\n\\Needspace{4\\baselineskip}\n```\n\n" + match[0],
+            body,
+        )
+
     def _render_pdf_patterns(
         self,
         chunks: List[str],
         patterns: List[Dict[str, Any]],
         permalink_to_anchor: Dict[str, str],
         page_break_needed: bool = False,
+        *,
+        appendix: bool = False,
     ) -> bool:
         for pattern in patterns:
             image = str(pattern.get("intro_image") or "").strip()
@@ -1198,10 +1245,21 @@ class CirclePDFBuilder:
             )
             if self.plop_preview:
                 body = re.sub(r"(?m)^#{1,5}(?= )", r"#\g<0>", body)
+                if appendix:
+                    body = self._format_preview_lens(body)
+                    label_space = r"\addvspace{2pt}"
+                else:
+                    body = self._link_preview_lens_resources(body, permalink_to_anchor)
+                    label_space = ""
                 # Standalone bold labels in the Moves and Lenses introduce the next paragraph.
                 body = re.sub(
                     r"(?<=\n\n)(\*\*[^*\n]+\*\*)(?=\n\n)",
-                    lambda match: "```{=latex}\n\\Needspace{3\\baselineskip}\n```\n\n" + match[0],
+                    lambda match: (
+                        "```{=latex}\n\\Needspace{3\\baselineskip}\n"
+                        + label_space
+                        + "\n```\n\n"
+                        + match[0]
+                    ),
                     body,
                 )
                 chunks.append(self._preview_opening(body, anchor))
@@ -1228,7 +1286,7 @@ class CirclePDFBuilder:
             else:
                 self._append_pdf_anchor(chunks, image, anchor, page_break_needed, appendix=appendix)
             page_break_needed = self._render_pdf_patterns(
-                chunks, section.get("patterns", []), permalink_to_anchor, False
+                chunks, section.get("patterns", []), permalink_to_anchor, False, appendix=appendix
             )
         return page_break_needed
 

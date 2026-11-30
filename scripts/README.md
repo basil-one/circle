@@ -107,7 +107,9 @@ checks its SHA-256, and uses its `acmlarge.cls` from a temporary directory. The 
 the supplied sample. The text-only experiment
 keeps the class's body type and measure. Its document-level overrides use a
 16 pt title, spaced flush-left paragraphs, standalone pattern headings and
-bulleted lists. Linked bookmarks, numbered references and the existing rights
+bulleted lists. In the Academic edition appendix, Lens headings have 4 pt more
+space above, standalone concept labels get a local 2 pt spacing adjustment,
+and numbered prompts use bold italic. Page breaks remain automatic. Linked bookmarks, numbered references and the existing rights
 notice are preserved. The author edition retains the shared artwork. The staged class skips its empty
 rights footnote and the template uses the modern LaTeX initialization hooks.
 Conference citation and rights fields await venue guidance.
@@ -135,7 +137,7 @@ assets. Site Publish refreshes the downloads after a successful Release Publish.
 Release Publish builds both editions from the approved revision for a new
 release or when a draft lacks both copies of an edition. A verified surviving
 copy supplies its missing counterpart. The workflow verifies all required assets
-and the PLoP edition's identity before publishing. A published release is
+and the Academic edition's identity before publishing. A published release is
 read-only to this workflow. Use Paper Publication Integrity to verify the public
 downloads, including when a newer version is pending.
 

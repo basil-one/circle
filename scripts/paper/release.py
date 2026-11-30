@@ -161,7 +161,7 @@ def render_release_notes(version: str, changelog: str) -> str:
     paper = (
         "- The Circle3™ paper PDF (attached as a release asset)\n"
         if parse_version(version) <= LAST_AUTHOR_ONLY
-        else "- Circle3™ PDFs in the illustrated author and PLoP proceedings formats "
+        else "- Circle3™ PDFs in the Author edition (Illustrated) and Academic edition (Draft proceedings format) "
         "(stable and versioned assets for each edition)\n"
     )
     return (
@@ -196,7 +196,7 @@ def git_tags() -> list[str]:
 LAST_AUTHOR_ONLY = (0, 3, 4)
 AUTHOR_PDF = "circle3-paper.pdf"
 PLOP_PDF = "circle3-paper-plop.pdf"
-PLOP_SUBJECT = "PLoP edition – proceedings format"
+PLOP_SUBJECT = "Academic edition — Draft proceedings format"
 
 
 def asset_pairs(tag):
@@ -220,7 +220,7 @@ def verify_pdf_identity(name, path):
         line.startswith("Subject:") and line.split(":", 1)[1].strip() == PLOP_SUBJECT
         for line in result.stdout.decode("utf-8").splitlines()
     ):
-        raise ReleaseError(f"Asset {name} does not identify itself as the PLoP edition.")
+        raise ReleaseError(f"Asset {name} does not identify itself as the Academic edition.")
 
 
 def run_gh(*args, stdout=subprocess.PIPE, allowed_not_found=False):

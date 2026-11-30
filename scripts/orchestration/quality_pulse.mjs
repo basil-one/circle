@@ -411,7 +411,7 @@ async function paperBuildResult(result, cycle) {
       readArtifact(cycle, 'circle3-paper-preview', []),
       readArtifact(cycle, 'circle3-paper-plop-preview', [])
     ]);
-    return { ...result, evidenceLinks: [['Author preview', author.artifactUrl], ['PLoP preview', plop.artifactUrl]] };
+    return { ...result, evidenceLinks: [['Author edition — Illustrated', author.artifactUrl], ['Academic edition — Draft proceedings format', plop.artifactUrl]] };
   } catch (error) {
     return unavailable(result, `PDF preview unavailable (${error.message}).`);
   }

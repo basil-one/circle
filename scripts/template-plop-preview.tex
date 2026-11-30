@@ -23,6 +23,9 @@
 % on their own lines and retain the punctuation written in the manuscript.
 \newcommand{\CircleLensAppendix}{%
   \appendix
+  \renewcommand{\subsection}{\@ucheadfalse
+    \@startsection{subsection}{2}{\z@}{-12pt plus -2pt minus -1pt}{4pt}%
+      {\reset@font\normalsize\sffamily}}%
   \renewcommand{\paragraph}{\@ucheadfalse
     \@startsection{paragraph}{4}{\z@}{-5pt plus -1pt}{2pt}%
       {\reset@font\normalsize\itshape}}}
@@ -32,7 +35,7 @@
 \usepackage{bookmark}
 \definecolor{paperlink}{rgb}{0.08,0.25,0.42}
 \hypersetup{colorlinks,allcolors=paperlink,pdftitle={$title$},pdfauthor={$author$},
-  pdfsubject={PLoP edition -- proceedings format},pdfkeywords={$preview_keywords$},
+  pdfsubject={Academic edition --- Draft proceedings format},pdfkeywords={$preview_keywords$},
   pdflang={en},pdfdisplaydoctitle}
 \urlstyle{same}
 
@@ -74,7 +77,7 @@
 \copyr{}
 \maketitle
 \bookmark[dest=$framing_abstract_anchor$,level=1]{$framing_abstract_label$}
-\noindent\textbf{PLoP edition -- proceedings format}\par
+\noindent\textbf{Academic edition --- Draft proceedings format}\par
 \noindent $date$\quad \href{mailto:$email$}{$email$}\quad \href{$url$}{$url$}\par
 $if(copyright_notice)$
 \noindent{\footnotesize
