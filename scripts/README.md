@@ -104,9 +104,11 @@ The companion is written to `assets/pdfs/circle3-paper-plop.pdf`. It uses
 the same configuration and manuscript as the illustrated edition. The script
 downloads the [Hillside TeX bundle](https://hillside.net/conferences/plop-paper-template),
 checks its SHA-256, and uses its `acmlarge.cls` from a temporary directory. The companion uses the class's 630 × 810 pt page size (8.75 × 11.25 in), matching
-the supplied sample. It keeps the class's body measure and uses standalone
-pattern headings, numbered top/page artwork floats, linked bookmarks, the manuscript's numbered
-references and the existing rights notice. The staged class skips its empty
+the supplied sample. The text-only experiment
+keeps the class's body type and measure. Its document-level overrides use a
+16 pt title, spaced flush-left paragraphs, standalone pattern headings and
+bulleted lists. Linked bookmarks, numbered references and the existing rights
+notice are preserved. The author edition retains the shared artwork. The staged class skips its empty
 rights footnote and the template uses the modern LaTeX initialization hooks.
 Conference citation and rights fields await venue guidance.
 

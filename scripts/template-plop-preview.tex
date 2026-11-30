@@ -7,7 +7,6 @@
 \setsansfont{Noto Sans}
 \usepackage{etoolbox}
 \usepackage{needspace}
-\usepackage{flafter}
 % The class hides its abstract when ACM categories are absent.
 \makeatletter
 \patchcmd{\maketitle}{\ifx\@categories\@empty}%
@@ -18,14 +17,14 @@
 % Keep the class's body measure and fonts. Its third-level headings default to run-in.
 \makeatletter
 \renewcommand{\subsubsection}{\@ucheadfalse
-  \@startsection{subsubsection}{3}{\z@}{-6pt plus -2pt}{2pt}%
+  \@startsection{subsubsection}{3}{\z@}{-8pt plus -2pt}{3pt}%
     {\reset@font\normalsize\sffamily\bfseries}}
 % The class appends a full stop to run-in headings. Appendix prompts stand
 % on their own lines and retain the punctuation written in the manuscript.
 \newcommand{\CircleLensAppendix}{%
   \appendix
   \renewcommand{\paragraph}{\@ucheadfalse
-    \@startsection{paragraph}{4}{\z@}{-4pt plus -1pt}{1pt}%
+    \@startsection{paragraph}{4}{\z@}{-5pt plus -1pt}{2pt}%
       {\reset@font\normalsize\itshape}}}
 \makeatother
 \usepackage{xurl}
@@ -38,31 +37,28 @@
 \urlstyle{same}
 
 \setcounter{secnumdepth}{2}
-% Retain the class's dash marker and give nested lists a distinct indent.
-\renewcommand{\itemize}{\list{\textemdash}{%
+% Document-level overrides of the legacy class's indented prose and dash lists.
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt plus 1pt minus 1pt}
+\makeatletter
+\renewcommand{\itemize}{\list{\ifnum\@listdepth=1 \textbullet\else\(\circ\)\fi}{%
   \setlength{\labelsep}{.45em}%
-  \setlength{\leftmargin}{1.55em}%
-  \setlength{\labelwidth}{\dimexpr\leftmargin-\labelsep\relax}}}
-\providecommand{\tightlist}{\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}}
-% The bundled author guide places figures at the top or on float pages.
-\newcommand{\CirclePreviewImage}[2][.38\textheight]{%
-  \begin{figure}[tp]
-    \centering
-    \includegraphics[width=\linewidth,height=#1,keepaspectratio]{#2}%
-    \nocaption
-  \end{figure}%
-}
+  \setlength{\leftmargin}{1.45em}%
+  \setlength{\labelwidth}{\dimexpr\leftmargin-\labelsep\relax}%
+  \setlength{\listparindent}{0pt}%
+  \setlength{\parsep}{2pt}%
+  \setlength{\topsep}{3pt plus 1pt}%
+  \setlength{\itemsep}{3pt plus 1pt minus 1pt}%
+  \ifnum\@listdepth>1
+    \setlength{\topsep}{1pt}%
+    \setlength{\itemsep}{0pt}%
+  \fi}}
+\makeatother
+% Keep Pandoc's tight lists within the list spacing above.
+\providecommand{\tightlist}{\setlength{\parsep}{0pt}}
 
-% Supply the two author-cover illustrations as a body figure after the
-% introduction has started. Keep publication metadata in the class title block.
-\newcommand{\CircleIntroIllustrations}{%
-  \begin{figure}[tp]
-    \centering
-    \includegraphics[width=.465\linewidth]{$framing_image_1$}\hfill
-    \includegraphics[width=.465\linewidth]{$framing_image_2$}
-    \nocaption
-  \end{figure}%
-}
+% Fit the published title on one line within the class's existing text measure.
+\renewcommand{\titlefont}{\fontsize{16}{19}\selectfont\raggedright}
 
 \title{$framing_title$ -- $framing_subtitle$}
 \author{$author$}
