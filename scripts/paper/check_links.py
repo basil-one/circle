@@ -88,6 +88,8 @@ def paper_expectations(config: Path):
     if back_text.strip():
         anchors.add(back_anchor)
     source_links = _source_expectations(builder, sections, routes)
+    if back_text.strip():
+        source_links[back_anchor] = _markdown_link_targets(back_text, routes, builder)
     return (
         framing["toc_label"],
         toc,
@@ -99,25 +101,27 @@ def paper_expectations(config: Path):
     )
 
 
+def _markdown_link_targets(markdown, routes, builder):
+    targets = set()
+    links = re.findall(r"(?<!!)\[[^\]]+\]\(([^\s)]+)(?:\s[^)]*)?\)|<(https?://[^>]+)>", markdown)
+    for target, autolink in links:
+        url = target or autolink
+        route = builder._normalize_site_path(url)
+        if route in routes:
+            targets.add(("internal", routes[route]))
+        elif url.startswith("#"):
+            targets.add(("internal", url[1:]))
+        elif urlsplit(url).scheme in {"http", "https"}:
+            targets.add(("external", url))
+    return targets
+
+
 def _source_expectations(builder, sections, routes):
-    source_links = {}
-    for section in sections:
-        for pattern in section["patterns"]:
-            targets = set()
-            for match in re.finditer(r"(?<!!)\[([^\]]+)\]\(([^)]+)\)", pattern["body"]):
-                raw = match.group(2).strip().split()
-                if not raw:
-                    continue
-                url = raw[0]
-                route = builder._normalize_site_path(url)
-                if route in routes:
-                    targets.add(("internal", routes[route]))
-                elif url.startswith("#"):
-                    targets.add(("internal", url[1:]))
-                elif urlsplit(url).scheme in {"http", "https"}:
-                    targets.add(("external", url))
-            source_links[pattern["anchor"]] = targets
-    return source_links
+    return {
+        pattern["anchor"]: _markdown_link_targets(pattern["body"], routes, builder)
+        for section in sections
+        for pattern in section["patterns"]
+    }
 
 
 def _page_reference_valid(reference, page_refs: set[tuple[int, int]]) -> bool:
@@ -189,16 +193,18 @@ def _destination_key(destination, named):
     )
 
 
-def _outline_findings(outline, reader, issues):
+def _outline_findings(outline, reader, issues, destinations=None):
     count = 0
     for item in outline:
         if isinstance(item, list):
-            count += _outline_findings(item, reader, issues)
+            count += _outline_findings(item, reader, issues, destinations)
         else:
             count += 1
             page = reader.get_destination_page_number(item)
             if page is None or page < 0 or page >= len(reader.pages):
                 issues.append(f"Bookmark {item.title!r}: destination page is missing")
+            elif destinations is not None:
+                destinations.add((item.title.casefold(), page))
     return count
 
 
@@ -254,9 +260,11 @@ class PDFLinkInspection:
         self.anchors = anchors
         self.internal_count, self.page_links = 0, []
         toc_pages = [
-            i for i, page in enumerate(self.reader.pages) if toc_label in page.extract_text()
+            i
+            for i, page in enumerate(self.reader.pages)
+            if toc_label and toc_label in page.extract_text()
         ]
-        if len(toc_pages) != 1:
+        if toc_label and len(toc_pages) != 1:
             self.issues.append(
                 f"Table of contents label {toc_label!r} found on {len(toc_pages)} pages"
             )
@@ -330,7 +338,7 @@ class PDFLinkInspection:
                 self.issues.append(f"{location}: unsupported or missing link action")
         self.page_links.append(observed)
 
-    def check_source_links(self, source_links):
+    def check_source_links(self, source_links, *, shared_pages=False):
         positions = self.anchor_positions()
         for anchor, targets in source_links.items():
             start = positions.get(anchor)
@@ -341,9 +349,38 @@ class PDFLinkInspection:
                 (pos for pos in positions.values() if pos is not None and pos > start),
                 default=len(self.reader.pages),
             )
-            observed = set().union(*self.page_links[start:end])
+            observed = set().union(*self.page_links[start : end + int(shared_pages)])
             for kind, target in sorted(targets - observed):
                 self.issues.append(f"Source {anchor!r}: {kind} link to {target!r} is missing")
+
+
+def _check_author_toc(inspection, expected_toc):
+    for anchor, label in sorted(expected_toc.items()):
+        actual = " ".join(inspection.toc_labels.get(anchor, [])).split()
+        expected = label.split()
+        if not any(
+            actual[index : index + len(expected)] == expected for index in range(len(actual))
+        ):
+            inspection.issues.append(
+                f"Table of contents: link labelled {label!r} "
+                f"to {anchor!r} is missing or points elsewhere"
+            )
+
+
+def _check_plop_bookmarks(inspection, expected_toc, bookmarks):
+    positions = inspection.anchor_positions()
+    for anchor, label in expected_toc.items():
+        labels = ("References", "Acknowledgements") if anchor == "references" else (label,)
+        for title in labels:
+            page = positions.get(anchor)
+            # Both back-matter headings can span adjacent pages in the proceedings layout.
+            valid_pages = (
+                {page, page + 1} if page is not None and title == "Acknowledgements" else {page}
+            )
+            if not any((title.casefold(), candidate) in bookmarks for candidate in valid_pages):
+                inspection.issues.append(
+                    f"Bookmark {title!r}: missing or points away from {anchor!r}"
+                )
 
 
 def inspect_pdf(
@@ -355,11 +392,13 @@ def inspect_pdf(
     source_links=None,
     anchors=None,
     normalize_route=None,
+    *,
+    plop=False,
 ):
     inspection = PDFLinkInspection(
         path,
-        toc_label,
-        expected_toc,
+        None if plop else toc_label,
+        {} if plop else expected_toc,
         routes,
         site_url,
         set(expected_toc) | set(source_links or {}) if anchors is None else anchors,
@@ -373,21 +412,18 @@ def inspect_pdf(
             inspection.issues.append(f"Named destination {name!r}: {error}")
     for index, page in enumerate(inspection.reader.pages):
         inspection.scan_page(index, page)
-    for anchor, label in sorted(expected_toc.items()):
-        actual = " ".join(inspection.toc_labels.get(anchor, [])).split()
-        expected = label.split()
-        if not any(
-            actual[index : index + len(expected)] == expected for index in range(len(actual))
-        ):
-            inspection.issues.append(
-                f"Table of contents: link labelled {label!r} "
-                f"to {anchor!r} is missing or points elsewhere"
-            )
     if source_links:
-        inspection.check_source_links(source_links)
+        inspection.check_source_links(source_links, shared_pages=plop)
+    bookmarks = set()
     outline_count = _outline_findings(
-        inspection.reader.outline, inspection.reader, inspection.issues
+        inspection.reader.outline, inspection.reader, inspection.issues, bookmarks
     )
+    if plop:
+        if inspection.reader.root_object.get("/Lang") != "en":
+            inspection.issues.append("Document language is missing or is not English.")
+        _check_plop_bookmarks(inspection, expected_toc, bookmarks)
+    else:
+        _check_author_toc(inspection, expected_toc)
     return (
         inspection.issues,
         inspection.sources,
@@ -424,12 +460,12 @@ def bounded_external(url: str, timeout: float):
     return result
 
 
-def audit(path: Path, config: Path, check_network=True, checker=bounded_external):
+def audit(path: Path, config: Path, check_network=True, checker=bounded_external, *, plop=False):
     label, toc, routes, site_url, source_links, anchors, normalize_route = paper_expectations(
         config
     )
     issues, sources, named_count, internal_count, outline_count = inspect_pdf(
-        path, label, toc, routes, site_url, source_links, anchors, normalize_route
+        path, label, toc, routes, site_url, source_links, anchors, normalize_route, plop=plop
     )
     results = {}
     deadline = time.monotonic() + 120
@@ -519,9 +555,11 @@ def main():
     parser.add_argument("--json-report", type=Path)
     parser.add_argument("--status-file", type=Path)
     parser.add_argument("--skip-external", action="store_true")
+    parser.add_argument("--edition", choices=("author", "plop"), default="author")
     args = parser.parse_args()
     try:
-        report, state, findings = audit(args.pdf, args.config, not args.skip_external)
+        arguments = {"plop": True} if args.edition == "plop" else {}
+        report, state, findings = audit(args.pdf, args.config, not args.skip_external, **arguments)
     except Exception as error:
         findings = [f"Audit unavailable: {error}; inspect the job and rerun."]
         report, state = (

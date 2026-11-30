@@ -154,13 +154,32 @@ test("footer navigation reaches the Moves and Lenses collection indexes", async 
   }
 });
 
-test("the published-paper page links to the current release artifact", async ({
+test("the Paper page presents both editions and available downloads in order", async ({
   page,
 }) => {
   await page.goto("/paper/");
-  const download = page.getByRole("link", { name: /download/i });
-  await expect(download).toBeVisible();
-  expect(await download.getAttribute("href")).toContain("circle3-paper.pdf");
+  const downloads = page.locator("main li");
+  const published = process.env.PAPER_PLOP_AVAILABLE === "true";
+  await expect(downloads).toHaveText([
+    "Author edition — Illustrated",
+    published
+      ? "Academic edition — Draft proceedings format"
+      : "Academic edition — Draft proceedings format (available after publication)",
+  ]);
+  const base = "https://github.com/basil-one/circle/releases/latest/download/";
+  await expect(downloads.nth(0).getByRole("link")).toHaveAttribute(
+    "href",
+    base + "circle3-paper.pdf",
+  );
+  const companion = downloads.nth(1).getByRole("link");
+  if (published) {
+    await expect(companion).toHaveAttribute(
+      "href",
+      base + "circle3-paper-plop.pdf",
+    );
+  } else {
+    await expect(companion).toHaveCount(0);
+  }
 });
 
 test("site routes are generated as rendered pages", async () => {

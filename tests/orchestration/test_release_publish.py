@@ -5,6 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from scripts.orchestration import release_publish as release
+from scripts.paper.release import required_asset_names
 
 VERSION = "0.3.1"
 HEAD = "a" * 40
@@ -327,7 +328,7 @@ class GitPublicationTests(unittest.TestCase):
         release.git("push", "origin", f"refs/tags/{tag}")
         ref = f"refs/tags/{tag}"
         original = release.git("rev-parse", ref)
-        names = sorted(release.required_asset_names(tag))
+        names = sorted(required_asset_names(tag))
         for existing in ([], names[:1], names):
             with (
                 self.subTest(existing=existing),
@@ -355,7 +356,7 @@ class GitPublicationTests(unittest.TestCase):
         self.assertEqual(release.git("rev-parse", ref), original)
 
     def test_published_release_never_builds_or_mutates_even_with_missing_assets(self):
-        names = sorted(release.required_asset_names(self.publisher.tag))
+        names = sorted(required_asset_names(self.publisher.tag))
         for existing in ([], names[:1], names):
             published = {"draft": False, "assets": dict.fromkeys(existing)}
             with (

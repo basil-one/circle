@@ -1,0 +1,90 @@
+% Keep the current LaTeX initialization hooks. The legacy class replaces them.
+\let\CircleKernelDocument\document
+\documentclass[prodmode,hillsideplop]{acmlarge}
+\let\document\CircleKernelDocument
+\usepackage{fontspec}
+% Use Unicode text fonts with the class's sans-serif treatment and geometry.
+\setsansfont{Noto Sans}
+\usepackage{etoolbox}
+\usepackage{needspace}
+% The class hides its abstract when ACM categories are absent.
+\makeatletter
+\patchcmd{\maketitle}{\ifx\@categories\@empty}%
+  {\ifx\@categories\@empty
+    \vskip 8.5pt {\footnotesize \box\@abstract} \vskip 4pt\relax}%
+  {}{\PackageError{circle-plop-preview}{Cannot restore class abstract}{}}
+\makeatother
+% Keep the class's body measure and fonts. Its third-level headings default to run-in.
+\makeatletter
+\renewcommand{\subsubsection}{\@ucheadfalse
+  \@startsection{subsubsection}{3}{\z@}{-8pt plus -2pt}{3pt}%
+    {\reset@font\normalsize\sffamily\bfseries}}
+% The class appends a full stop to run-in headings. Appendix prompts stand
+% on their own lines and retain the punctuation written in the manuscript.
+\newcommand{\CircleLensAppendix}{%
+  \appendix
+  \renewcommand{\subsection}{\@ucheadfalse
+    \@startsection{subsection}{2}{\z@}{-12pt plus -2pt minus -1pt}{4pt}%
+      {\reset@font\normalsize\sffamily}}%
+  \renewcommand{\paragraph}{\@ucheadfalse
+    \@startsection{paragraph}{4}{\z@}{-5pt plus -1pt}{2pt}%
+      {\reset@font\normalsize\itshape}}}
+\makeatother
+\usepackage{xurl}
+\usepackage{hyperref}
+\usepackage{bookmark}
+\definecolor{paperlink}{rgb}{0.08,0.25,0.42}
+\hypersetup{colorlinks,allcolors=paperlink,pdftitle={$title$},pdfauthor={$author$},
+  pdfsubject={Academic edition --- Draft proceedings format},pdfkeywords={$preview_keywords$},
+  pdflang={en},pdfdisplaydoctitle}
+\urlstyle{same}
+
+\setcounter{secnumdepth}{2}
+% Document-level overrides of the legacy class's indented prose and dash lists.
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt plus 1pt minus 1pt}
+\makeatletter
+% Keep a list's opening item with its lead-in.
+\renewcommand{\itemize}{\list{\ifnum\@listdepth=1 \textbullet\else\(\circ\)\fi}{%
+  \@beginparpenalty\@M
+  \setlength{\labelsep}{.45em}%
+  \setlength{\leftmargin}{1.45em}%
+  \setlength{\labelwidth}{\dimexpr\leftmargin-\labelsep\relax}%
+  \setlength{\listparindent}{0pt}%
+  \setlength{\parsep}{2pt}%
+  \setlength{\topsep}{3pt plus 1pt}%
+  \setlength{\itemsep}{3pt plus 1pt minus 1pt}%
+  \ifnum\@listdepth>1
+    \setlength{\topsep}{1pt}%
+    \setlength{\itemsep}{0pt}%
+  \fi}}
+\makeatother
+% Keep Pandoc's tight lists within the list spacing above.
+\providecommand{\tightlist}{\setlength{\parsep}{0pt}}
+
+% Fit the published title on one line within the class's existing text measure.
+\renewcommand{\titlefont}{\fontsize{16}{19}\selectfont\raggedright}
+
+\title{$framing_title$ -- $framing_subtitle$}
+\author{$author$}
+\begin{document}
+\begin{abstract}
+\hypertarget{$framing_abstract_anchor$}{}\textbf{$framing_abstract_label$}. $framing_abstract$
+\end{abstract}
+\keywords{$preview_keywords$}
+
+% The class expects \copyr even when conference rights have yet to be supplied.
+\copyr{}
+\maketitle
+\bookmark[dest=$framing_abstract_anchor$,level=1]{$framing_abstract_label$}
+\noindent\textbf{Academic edition --- Draft proceedings format}\par
+\noindent $date$\quad \href{mailto:$email$}{$email$}\quad \href{$url$}{$url$}\par
+$if(copyright_notice)$
+\noindent{\footnotesize
+© $copyright_notice_year$ $copyright_notice_holder$.
+Original content licensed under \href{$copyright_notice_license_url$}{$copyright_notice_license_name$}.
+$copyright_notice_additional_text$\par}
+$endif$
+
+$body$
+\end{document}

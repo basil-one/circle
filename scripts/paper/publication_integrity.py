@@ -13,12 +13,14 @@ from pathlib import Path
 
 from scripts.paper.release import (
     ReleaseError,
+    asset_pairs,
     changelog_versions,
     git_tags,
     parse_version,
     release_section,
     required_asset_names,
     stable_tag_versions,
+    verify_pdf_identity,
 )
 
 REPOSITORY = "basil-one/circle"
@@ -183,11 +185,12 @@ def asset_metadata(release, tag):
             not isinstance(digest, str) or not re.fullmatch(r"sha256:[0-9a-f]{64}", digest)
         ):
             raise Unavailable(f"Invalid release digest for {name}.")
-    first, second = selected.values()
-    if first["size"] != second["size"] or (
-        first.get("digest") and second.get("digest") and first["digest"] != second["digest"]
-    ):
-        raise Mismatch(f"Release {tag} PDF asset metadata shows different bytes.")
+    for stable, versioned in asset_pairs(tag):
+        first, second = selected[stable], selected[versioned]
+        if first["size"] != second["size"] or (
+            first.get("digest") and second.get("digest") and first["digest"] != second["digest"]
+        ):
+            raise Mismatch(f"Release {tag} PDF asset metadata shows different bytes for {stable}.")
     return selected
 
 
@@ -206,20 +209,25 @@ def validate_download(data, name, asset, directory):
         raise Mismatch(f"Public download {name} differs from its release asset metadata.")
     path = directory / name
     path.write_bytes(data)
-    result = subprocess.run(["pdfinfo", str(path)], capture_output=True, timeout=30, check=False)
-    if result.returncode:
-        raise Mismatch(f"Downloaded {name} is not a readable PDF.")
+    try:
+        verify_pdf_identity(name, path)
+    except subprocess.CalledProcessError as error:
+        raise Mismatch(f"Downloaded {name} is not a readable PDF.") from error
 
 
 def verify_public_pdfs(tag, assets):
-    stable, versioned = "circle3-paper.pdf", f"circle3-paper-{tag}.pdf"
     downloads = {}
     failures, unavailable = [], []
     with tempfile.TemporaryDirectory() as temporary:
-        for name, url in (
-            (stable, f"{DOWNLOAD}/latest/download/{stable}"),
-            (versioned, f"{DOWNLOAD}/download/{tag}/{versioned}"),
-        ):
+        urls = {
+            name: url
+            for stable, versioned in asset_pairs(tag)
+            for name, url in (
+                (stable, f"{DOWNLOAD}/latest/download/{stable}"),
+                (versioned, f"{DOWNLOAD}/download/{tag}/{versioned}"),
+            )
+        }
+        for name, url in urls.items():
             try:
                 data = public_pdf(url, name)
                 validate_download(data, name, assets[name], Path(temporary))
@@ -232,8 +240,12 @@ def verify_public_pdfs(tag, assets):
         raise Mismatch(" ".join(failures + unavailable))
     if unavailable:
         raise Unavailable(" ".join(unavailable))
-    if downloads[stable] != downloads[versioned]:
-        raise Mismatch(f"Stable and versioned public PDFs for {tag} differ.")
+    for stable, versioned in asset_pairs(tag):
+        if downloads[stable] != downloads[versioned]:
+            raise Mismatch(f"Stable and versioned public PDFs for {tag} differ for {stable}.")
+    digests = {hashlib.sha256(downloads[stable]).digest() for stable, _ in asset_pairs(tag)}
+    if len(digests) != len(asset_pairs(tag)):
+        raise Mismatch(f"Different editions for {tag} have identical PDF bytes.")
 
 
 def verify_published(release, version, main, current):
@@ -253,7 +265,8 @@ def verify_published(release, version, main, current):
     if changes not in release["body"]:
         raise Mismatch(f"Release notes for {tag} differ from CHANGELOG.md.")
     verify_public_pdfs(tag, asset_metadata(release, tag))
-    return f"{tag} at {source}: release, changelog and readable public PDFs agree."
+    editions = "author and PLoP editions" if len(asset_pairs(tag)) == 2 else "author edition"
+    return f"{tag} at {source}: release, changelog and readable public PDFs agree ({editions})."
 
 
 def pending_release(version, latest_tag, main, current):

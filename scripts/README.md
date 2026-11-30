@@ -91,21 +91,55 @@ python3 scripts/build-pdf.py scripts/plop.paper.config.yaml
 - Output: `assets/pdfs/circle3-paper.pdf`
 - Intermediate markdown (for debugging): `/tmp/plop.paper.config.debug-intermediate.md` (derived from the config filename)
 
+### PLoP companion edition
+
+From the repository root, with the paper prerequisites plus `curl`, `unzip`,
+`sha256sum`, and Poppler's `pdfinfo`:
+
+```bash
+bash scripts/paper/build_plop_preview.sh
+```
+
+The companion is written to `assets/pdfs/circle3-paper-plop.pdf`. It uses
+the same configuration and manuscript as the illustrated edition. The script
+downloads the [Hillside TeX bundle](https://hillside.net/conferences/plop-paper-template),
+checks its SHA-256, and uses its `acmlarge.cls` from a temporary directory. The companion uses the class's 630 × 810 pt page size (8.75 × 11.25 in), matching
+the supplied sample. The text-only experiment
+keeps the class's body type and measure. Its document-level overrides use a
+16 pt title, spaced flush-left paragraphs, standalone pattern headings and
+bulleted lists. In the Academic edition appendix, Lens headings have 4 pt more
+space above, standalone concept labels get a local 2 pt spacing adjustment,
+and numbered prompts use bold italic. Page breaks remain automatic. Linked bookmarks, numbered references and the existing rights
+notice are preserved. The author edition retains the shared artwork. The staged class skips its empty
+rights footnote and the template uses the modern LaTeX initialization hooks.
+Conference citation and rights fields await venue guidance.
+
+Use `bash scripts/build-paper-pdf.sh --both` in the CI build environment to
+build both editions. The default command still builds only the author edition.
+
 ## Paper Workflows
 
 See [Quality Stance](../.github/QUALITY.md#capabilities-in-operation) for the complete capability inventory.
 
 - **[Paper: Build Integrity](../.github/workflows/paper-build-integrity.yml)** — Runs on every pull request to `main` and in Quality Pulse; verifies a fresh, nonempty, readable author-edition PDF and provides a downloadable preview.
-- **[Paper: Preview](../.github/workflows/paper-preview.yml)** — Runs the same build on demand.
+- **[Paper: Preview](../.github/workflows/paper-preview.yml)** — Builds both editions on demand and uploads separate preview artifacts.
 - **[Release Publish](../.github/workflows/release-publish.yml)** — Publishes a versioned milestone and its reviewed paper. Follow the [release conventions](../.github/CONVENTIONS.md#changelog-and-releases).
 
-Each release includes [`circle3-paper.pdf`](https://github.com/basil-one/circle/releases/latest/download/circle3-paper.pdf) for the website and `circle3-paper-vX.Y.Z.pdf` for citation and archival links. The PDFs must be readable and byte-identical. Release notes include the version entry from `CHANGELOG.md` and shared paper and licensing information.
+Releases through v0.3.4 have the original author-edition pair. Subsequent
+releases include `circle3-paper.pdf` and `circle3-paper-plop.pdf` as stable
+downloads, plus `circle3-paper-vX.Y.Z.pdf` and `circle3-paper-plop-vX.Y.Z.pdf`
+as archival downloads. Each edition's pair must be byte-identical. The site
+enables the PLoP download when the latest published release has both companion
+assets. Site Publish refreshes the downloads after a successful Release Publish.
 
 ### PDFs and interrupted drafts
 
-Release Publish builds and validates the paper in a detached checkout of the approved revision for a new release or a draft with neither required PDF. If one verified draft PDF survives, the workflow uploads those same bytes under the missing name. If both are present, it verifies them and can finish the draft without rebuilding. Each PDF must match its asset metadata and the other download before publication.
-
-Use Paper Publication Integrity to verify published downloads. Missing or conflicting assets on a published release require a human repair decision.
+Release Publish builds both editions from the approved revision for a new
+release or when a draft lacks both copies of an edition. A verified surviving
+copy supplies its missing counterpart. The workflow verifies all required assets
+and the Academic edition's identity before publishing. A published release is
+read-only to this workflow. Use Paper Publication Integrity to verify the public
+downloads, including when a newer version is pending.
 
 ## Inputs
 

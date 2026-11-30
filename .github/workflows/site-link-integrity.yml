@@ -37,9 +37,10 @@ jobs:
           BUNDLE_FROZEN: 'true'
       - name: Build site
         id: build
-        run: bundle exec jekyll build --trace
+        run: bash scripts/site/build_with_paper_downloads.sh
         env:
           JEKYLL_ENV: production
+          GH_TOKEN: ${{ github.token }}
       - name: Test link auditor
         id: link_tests
         run: python3 -m unittest discover -s tests/site -p 'test_links.py'

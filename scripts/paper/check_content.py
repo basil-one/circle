@@ -87,7 +87,7 @@ def plan(builder):
     return blocks, sections, back
 
 
-def block_text(blocks, pages, destinations):
+def block_text(blocks, pages, destinations, *, shared_pages=False):
     result = {}
     for index, (label, anchor, _) in enumerate(blocks):
         start = destinations.get(anchor)
@@ -101,7 +101,7 @@ def block_text(blocks, pages, destinations):
             if next_page:
                 if next_page < start:
                     raise ValueError(f"{label}: destination {anchor!r} is out of document order")
-                end = max(start, next_page - 1)
+                end = max(start, next_page if shared_pages else next_page - 1)
                 break
         result[anchor] = (start, end, "\n".join(pages[start - 1 : end]))
     return result
@@ -111,7 +111,13 @@ def source_errors(blocks, scopes):
     errors = []
     for label, anchor, markdown in blocks:
         start, end, text = scopes[anchor]
-        for index, fragment in enumerate(evidence(markdown), 1):
+        fragments = evidence(markdown)
+        if label == "back matter":
+            acknowledgements = re.split(r"(?m)^# Acknowledgements\s*$", markdown, maxsplit=1)
+            if len(acknowledgements) == 2:
+                for line in re.findall(r"(?m)^\s*- (.+)$", acknowledgements[1]):
+                    fragments.append(compact(plain_text(line)))
+        for index, fragment in enumerate(fragments, 1):
             if fragment not in compact(text):
                 errors.append(
                     f"{label} (destination {anchor}, pages {start}-{end}): "
@@ -216,7 +222,12 @@ def check_content(builder, pdf_text, destinations, incomplete=None):
     pages = pdf_text.split("\f")
     if pages[-1] == "":
         pages.pop()
-    scopes = block_text(blocks, pages, destinations)
+    if builder.plop_preview:
+        title = builder.config["framing"]["subtitle"]
+        pages = [
+            re.sub(rf"(?m)^.*{re.escape(title)}\s+[—–-]\s+Page \d+\s*$", "", page) for page in pages
+        ]
+    scopes = block_text(blocks, pages, destinations, shared_pages=builder.plop_preview)
     errors = source_errors(blocks, scopes)
     errors.extend(citation_errors(builder, sections, scopes, back, incomplete))
     back_anchor = next((anchor for label, anchor, _ in blocks if label == "back matter"), None)
@@ -243,11 +254,12 @@ def main():
     parser.add_argument("config")
     parser.add_argument("pdf")
     parser.add_argument("--report")
+    parser.add_argument("--edition", choices=("author", "plop"), default="author")
     args = parser.parse_args()
     status = "passed"
     incomplete = []
     try:
-        builder = BUILD_PDF.CirclePDFBuilder(args.config)
+        builder = BUILD_PDF.CirclePDFBuilder(args.config, plop_preview=args.edition == "plop")
         text = run_tool(["pdftotext", "-layout", args.pdf, "-"])
         dests = run_tool(["pdfinfo", "-dests", args.pdf])
         destinations = {

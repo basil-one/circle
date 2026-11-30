@@ -199,5 +199,34 @@ class ActualPaperTests(unittest.TestCase):
         self.assertTrue(any(f"reference {number} number" in error for error in errors))
 
 
+@unittest.skipUnless(os.environ.get("PAPER_PLOP_PDF_PATH"), "requires same-cycle PLoP PDF")
+class ActualPlopPaperTests(unittest.TestCase):
+    def test_companion_has_no_images_or_figure_captions(self):
+        pdf = os.environ["PAPER_PLOP_PDF_PATH"]
+        images = content.run_tool(["pdfimages", "-list", pdf])
+        self.assertEqual(images.splitlines()[2:], [])
+        rendered = content.run_tool(["pdftotext", "-layout", pdf, "-"])
+        self.assertNotRegex(rendered, r"(?m)^\s*Figure\s+\d+\s*$")
+
+    def test_title_fits_on_one_line(self):
+        pdf = os.environ["PAPER_PLOP_PDF_PATH"]
+        first_page = content.run_tool(["pdftotext", "-f", "1", "-l", "1", "-layout", pdf, "-"])
+        framing = content.BUILD_PDF.CirclePDFBuilder(
+            str(ROOT / "scripts/plop.paper.config.yaml"), str(ROOT)
+        ).config["framing"]
+        self.assertIn(
+            f"{framing['title']} – {framing['subtitle']}", first_page.strip().splitlines()
+        )
+
+    def test_lens_questions_keep_source_punctuation(self):
+        pdf = os.environ["PAPER_PLOP_PDF_PATH"]
+        rendered = content.run_tool(["pdftotext", "-layout", pdf, "-"])
+        for path in sorted((ROOT / "_lenses").glob("*.md")):
+            headings = re.findall(r"(?m)^### (.+\?)\s*$", path.read_text(encoding="utf-8"))
+            for heading in headings:
+                with self.subTest(lens=path.name, heading=heading):
+                    self.assertRegex(rendered, rf"(?m)^\s*{re.escape(heading)}\s*$")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -18,3 +18,8 @@ rm -f assets/pdfs/circle3-paper.pdf
 python3 scripts/build-pdf.py scripts/plop.paper.config.yaml
 test -s assets/pdfs/circle3-paper.pdf
 pdfinfo -isodates assets/pdfs/circle3-paper.pdf >/dev/null
+
+if [[ "${1:-}" == --both ]]; then
+  echo 'Building PLoP proceedings edition'
+  bash scripts/paper/build_plop_preview.sh
+fi

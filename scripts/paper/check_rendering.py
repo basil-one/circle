@@ -105,13 +105,43 @@ def check_rendering(pdf, time_limit=300):
     return pages, findings
 
 
+def check_edition_layout(pdf, edition):
+    fonts = run_poppler(["pdffonts", str(pdf)])
+    entries = fonts.stdout.decode("utf-8", "replace").splitlines()[2:]
+    if fonts.returncode or not entries or any(len(row.split()) < 7 for row in entries):
+        raise IncompleteCheck("could not inspect embedded fonts")
+    findings = [
+        f"Font {row.split()[0]} is not embedded or lacks a Unicode map"
+        for row in entries
+        if row.split()[-5] != "yes" or row.split()[-3] != "yes"
+    ]
+    if edition == "plop":
+        result = run_poppler(["pdfinfo", "-box", str(pdf)])
+        if result.returncode or b"Page size:" not in result.stdout:
+            raise IncompleteCheck("could not determine the PLoP page size", findings)
+        if not re.search(rb"^Page size:\s+630 x 810 pts\s*$", result.stdout, re.MULTILINE):
+            findings.append("PLoP page size differs from the Hillside sample (630 × 810 pt)")
+    return findings
+
+
+def inspect(pdf, edition):
+    pages, findings = check_rendering(pdf)
+    if edition:
+        try:
+            findings.extend(check_edition_layout(pdf, edition))
+        except IncompleteCheck as error:
+            raise IncompleteCheck(str(error), findings + error.findings) from error
+    return pages, findings
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("pdf", type=Path, help="existing author-edition PDF to inspect")
+    parser.add_argument("pdf", type=Path, help="existing paper PDF to inspect")
     parser.add_argument("--report", type=Path, help="write a JSON outcome for orchestration")
+    parser.add_argument("--edition", choices=("author", "plop"))
     args = parser.parse_args()
     try:
-        pages, findings = check_rendering(args.pdf)
+        pages, findings = inspect(args.pdf, args.edition)
     except IncompleteCheck as error:
         pages, findings = None, error.findings
         outcome = "failed" if findings else "incomplete"

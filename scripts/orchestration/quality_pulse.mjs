@@ -393,6 +393,30 @@ function paperOutcome(job, result, link) {
     : result;
 }
 
+function paperEditions(report) {
+  const { author, plop } = report?.editions ?? {};
+  const precedence = ['failed', 'incomplete', 'advisory', 'passed'];
+  if (!precedence.includes(author) || !precedence.includes(plop) ||
+      Object.keys(report.editions).length !== 2 ||
+      precedence.find((state) => [author, plop].includes(state)) !== report.status) {
+    throw new Error('missing or inconsistent edition outcomes');
+  }
+  return `Author: ${author}. PLoP: ${plop}.`;
+}
+
+async function paperBuildResult(result, cycle) {
+  if (result.state !== 'passed') return result;
+  try {
+    const [author, plop] = await Promise.all([
+      readArtifact(cycle, 'circle3-paper-preview', []),
+      readArtifact(cycle, 'circle3-paper-plop-preview', [])
+    ]);
+    return { ...result, evidenceLinks: [['Author edition — Illustrated', author.artifactUrl], ['Academic edition — Draft proceedings format', plop.artifactUrl]] };
+  } catch (error) {
+    return unavailable(result, `PDF preview unavailable (${error.message}).`);
+  }
+}
+
 async function paperResult(id, job, result, cycle) {
   if (!job || ['skipped', 'missing'].includes(result.state)) return result;
   const status = job.outputs?.status;
@@ -421,12 +445,13 @@ async function paperResult(id, job, result, cycle) {
           ? 'The report confirms a defect despite the job or validator outcome.'
           : undefined;
     }
+    const editions = paperEditions(report);
     const findings = report.findings.slice(0, 3);
     const incomplete = report.findings.slice(3).find((finding) => /\bincomplete\b/i.test(finding));
     if (incomplete) findings.push(incomplete);
     return {
       ...outcome, artifactUrl,
-      detail: [outcome.detail, ...findings].filter(Boolean).join(' ')
+      detail: [editions, outcome.detail, ...findings].filter(Boolean).join(' ')
     };
   } catch (error) {
     return unavailable(outcome, `Validator report unavailable (${error.message}).`);
@@ -443,14 +468,7 @@ async function dimensionResult(id, job, cycle) {
     case 'paper-content-integrity':
     case 'paper-link-integrity':
     case 'paper-rendering-integrity': return paperResult(id, job, result, cycle);
-    case 'paper-build-integrity':
-      if (result.state === 'passed') {
-        try {
-          return { ...result, ...await readArtifact(cycle, 'circle3-paper-preview', []) };
-        } catch (error) {
-          return unavailable(result, `PDF preview unavailable (${error.message}).`);
-        }
-      }
+    case 'paper-build-integrity': return paperBuildResult(result, cycle);
   }
   return result;
 }
@@ -477,7 +495,11 @@ function renderPulse(results, { runUrl, eventName, branch, validatorRevision, re
   ];
   for (const item of results) {
     const detail = boundedText(item.detail, 8500);
-    const evidence = [detail && markdownText(detail), item.artifactUrl && `[Artifact](${item.artifactUrl})`].filter(Boolean);
+    const evidence = [
+      detail && markdownText(detail),
+      item.artifactUrl && `[Artifact](${item.artifactUrl})`,
+      ...(item.evidenceLinks ?? []).map(([label, url]) => `[${label}](${url})`)
+    ].filter(Boolean);
     lines.push(`| ${item.name} | ${statuses[item.state]} | ${evidence.join(' · ') || '—'} |`);
   }
 

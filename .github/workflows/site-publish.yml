@@ -4,6 +4,10 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  workflow_run:
+    workflows: [Release Publish]
+    types: [completed]
+    branches: [main]
 
 permissions:
   contents: read
@@ -15,7 +19,13 @@ concurrency:
 jobs:
   site-publish-build:
     name: Build site
-    if: github.ref == 'refs/heads/main'
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' ||
+        (github.event.workflow_run.conclusion == 'success' &&
+         github.event.workflow_run.event == 'workflow_dispatch' &&
+         github.event.workflow_run.head_branch == 'main' &&
+         github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -39,9 +49,10 @@ jobs:
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v6
       - name: Build production site
-        run: bundle exec jekyll build --trace
+        run: bash scripts/site/build_with_paper_downloads.sh
         env:
           JEKYLL_ENV: production
+          GH_TOKEN: ${{ github.token }}
       - name: Verify generated site
         run: |
           test -s _site/CNAME

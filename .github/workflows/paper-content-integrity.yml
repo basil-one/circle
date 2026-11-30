@@ -30,12 +30,12 @@ jobs:
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - name: Build fresh PDF for content verification
         id: build
-        run: bash scripts/build-paper-pdf.sh
+        run: bash scripts/build-paper-pdf.sh --both
       - name: Check configured paper content
         id: content
         run: |
           set +e
-          python3 -m scripts.paper.check_content scripts/plop.paper.config.yaml assets/pdfs/circle3-paper.pdf --report "$RUNNER_TEMP/paper-content-report.json"
+          python3 -m scripts.paper.check_editions content --report "$RUNNER_TEMP/paper-content-report.json"
           result=$?
           set -e
           case "$result" in
@@ -49,14 +49,18 @@ jobs:
         if: ${{ always() && steps.build.outcome == 'success' }}
         env:
           PAPER_PDF_PATH: assets/pdfs/circle3-paper.pdf
+          PAPER_PLOP_PDF_PATH: assets/pdfs/circle3-paper-plop.pdf
         run: python3 -m unittest discover -s tests/paper -p 'test_content.py' -v
       - name: Upload content findings
         id: upload
-        if: ${{ always() && (steps.content.outcome == 'success' || steps.content.outcome == 'failure') }}
+        if: ${{ always() && (steps.content.outcome != 'skipped') }}
         uses: actions/upload-artifact@v7
         with:
           name: paper-content-report
-          path: ${{ runner.temp }}/paper-content-report.json
+          path: |
+            ${{ runner.temp }}/paper-content-report.json
+            ${{ runner.temp }}/paper-content-author.json
+            ${{ runner.temp }}/paper-content-plop.json
           if-no-files-found: error
           retention-days: 30
       - name: Summarize content verification

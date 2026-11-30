@@ -69,7 +69,7 @@ The website is published automatically following an approved merge.
 
 Versioned milestones are published separately by human initiation and approval through the Quality Gate.
 
-Release Publish builds the Circle3 paper from the approved revision and publishes it with stable and versioned PDF downloads.
+Release Publish builds the Circle3 paper from the approved revision and publishes both editions with stable and versioned PDF downloads.
 
 Paper Publication Integrity verifies the existing publication, including while a newer version is pending. Defects in published releases require human judgment.
 

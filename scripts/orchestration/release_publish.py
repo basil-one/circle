@@ -13,9 +13,11 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from scripts.paper.release import (
+    AUTHOR_PDF,
     REPOSITORY,
     ReleaseError,
     changelog_versions,
+    draft_has_each_edition,
     get_release,
     git_tags,
     latest_stable_tag,
@@ -25,7 +27,6 @@ from scripts.paper.release import (
     release_section,
     render_release_notes,
     require_unpublished,
-    required_asset_names,
     stable_tag_versions,
     validate_latest_release,
 )
@@ -47,7 +48,7 @@ CHECKS = (
 EXPECTED_CHECK_APP_ID = 15368
 SHA = re.compile(r"[0-9a-f]{40}")
 BUILDER = "scripts/build-paper-pdf.sh"
-PDF = Path("assets/pdfs/circle3-paper.pdf")
+PDF = Path("assets/pdfs") / AUTHOR_PDF
 BOT = (
     "-c",
     "user.name=github-actions[bot]",
@@ -399,7 +400,9 @@ class Publisher:
                 env.pop("GH_TOKEN", None)
                 env.pop("GITHUB_TOKEN", None)
                 print(f"Building Circle3 paper from {source}.", flush=True)
-                subprocess.run(["bash", BUILDER], cwd=checkout, env=env, check=True, timeout=3600)
+                subprocess.run(
+                    ["bash", BUILDER, "--both"], cwd=checkout, env=env, check=True, timeout=3600
+                )
                 # The build can take time. Refresh the Gate evidence before any release writes.
                 current = self.pr(pr["number"])
                 head = pr["head"]["sha"]
@@ -443,7 +446,7 @@ class Publisher:
             pr = self.prepare_pr(main, pr)
         pr, source = self.await_merge(pr)
         release = self.unpublished_release(tagged)
-        if release and required_asset_names(self.tag) & release["assets"].keys():
+        if release and draft_has_each_edition(self.tag, release["assets"]):
             # Draft recovery can skip the build that normally installs Poppler.
             if not shutil.which("pdfinfo"):
                 subprocess.run(["sudo", "apt-get", "update"], check=True, timeout=180)

@@ -17,7 +17,7 @@ const jobIds = [
 const validatorIds = ['paper-content-integrity', 'paper-link-integrity', 'paper-rendering-integrity'];
 const job = (result = 'success', status) => ({ result, outputs: { status } });
 const posture = (status, detail) => ({ status, detail });
-const report = (status, ...findings) => ({ status, findings });
+const report = (status, ...findings) => ({ status, findings, editions: { author: 'passed', plop: status } });
 const publication = (status, changes = {}) => ({
   status, detail: 'Published release agrees.', main_sha: mainSha, validator_sha: revision, ...changes
 });
@@ -102,6 +102,7 @@ test('reports thirteen same-cycle checks in order and links the cycle and each a
   const artifacts = {
     'dependency-posture': posture('passed'),
     'circle3-paper-preview': {},
+    'circle3-paper-plop-preview': {},
     'paper-content-report': report('passed'),
     'paper-link-report': report('passed'),
     'paper-rendering-report': report('passed'),
@@ -398,4 +399,22 @@ test('paper findings are bounded and retain incomplete inspection alongside repo
   assert.match(pulse.markdown, /page 1 blank/);
   assert.match(pulse.markdown, /page 5 timed out/);
   assert.doesNotMatch(pulse.markdown, /page 4 blank/);
+});
+
+test('paper evidence requires both editions and reports a companion failure', async () => {
+  const id = 'paper-content-integrity';
+  const name = 'paper-content-report';
+  const build = 'paper-build-integrity';
+  const missing = await fixture({
+    needs: { [id]: job('success', 'success'), [build]: job() },
+    artifacts: { [name]: { status: 'passed', findings: [] }, 'circle3-paper-preview': {} }
+  }).pulse();
+  assert.notEqual(result(missing, id).state, 'passed');
+  assert.notEqual(result(missing, build).state, 'passed');
+  const failed = await fixture({
+    needs: { [id]: job('failure', 'failure') },
+    artifacts: { [name]: report('failed', 'plop: citation marker absent') }
+  }).pulse();
+  assert.equal(result(failed, id).state, 'failed');
+  assert.match(failed.markdown, /Author: passed\. PLoP: failed\./);
 });

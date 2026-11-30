@@ -184,7 +184,7 @@ test('all twelve current Common, Site, and Paper checks have substantive evidenc
     assert.match(workflow, /git rev-parse HEAD/);
     assert.match(workflow, /SOURCE_SHA: \$\{\{ steps\.revision\.outputs\.sha \}\}/);
   }
-  assert.match(content, /python3 -m scripts\.paper\.check_content scripts\/plop\.paper\.config\.yaml assets\/pdfs\/circle3-paper\.pdf/);
+  assert.match(content, /python3 -m scripts\.paper\.check_editions content/);
   assert.match(content, /value: \$\{\{ jobs\.paper-content-integrity\.outputs\.status \}\}/);
   assert.match(content, /PAPER_PDF_PATH: assets\/pdfs\/circle3-paper\.pdf/);
   assert.match(content, /if: \$\{\{ always\(\) && steps\.build\.outcome == 'success' \}\}/);
@@ -196,7 +196,7 @@ test('all twelve current Common, Site, and Paper checks have substantive evidenc
   assert.match(link, /SOURCE_SHA: \$\{\{ steps\.checkout\.outputs\.commit \}\}/);
   assert.match(link, /--require-hashes --only-binary=:all:/);
   assert.match(link, /unittest discover -s tests\/paper -p test_links\.py/);
-  assert.match(link, /python" -m scripts\.paper\.check_links/);
+  assert.match(link, /python" -m scripts\.paper\.check_editions links/);
   assert.match(link, /name: paper-link-report/);
   const rendering = await readFile(new URL('../../.github/workflows/paper-rendering-integrity.yml', import.meta.url), 'utf8');
   assert.match(rendering, /run: bash scripts\/build-paper-pdf\.sh/);
@@ -204,7 +204,7 @@ test('all twelve current Common, Site, and Paper checks have substantive evidenc
   assert.match(rendering, /git rev-parse HEAD/);
   assert.match(rendering, /SOURCE_SHA: \$\{\{ steps\.revision\.outputs\.sha \}\}/);
   assert.match(rendering, /unittest discover -s tests\/paper -p 'test_rendering\.py'/);
-  assert.match(rendering, /python3 -m scripts\.paper\.check_rendering/);
+  assert.match(rendering, /python3 -m scripts\.paper\.check_editions rendering/);
   assert.match(rendering, /name: paper-rendering-report/);
   assert.match(rendering, /value: \$\{\{ jobs\.paper-rendering-integrity\.outputs\.status \}\}/);
   assert.match(codeQuality, /id: invalid_permissions/);
@@ -219,10 +219,13 @@ test('all twelve current Common, Site, and Paper checks have substantive evidenc
   assert.match(siteBuild, /test ! -e _site\/tests/);
 });
 
-test('manual paper preview only builds and uploads the shared PDF', async () => {
+test('manual paper preview builds both PDFs from the shared manuscript', async () => {
   const yaml = await readFile(new URL('../../.github/workflows/paper-preview.yml', import.meta.url), 'utf8');
   assert.match(yaml, /run: bash scripts\/build-paper-pdf\.sh/);
   assert.match(yaml, /name: circle3-paper-preview/);
+  assert.match(yaml, /run: bash scripts\/paper\/build_plop_preview\.sh/);
+  assert.match(yaml, /name: circle3-paper-plop-preview/);
+  assert.match(yaml, /path: assets\/pdfs\/circle3-paper-plop\.pdf/);
   assert.match(yaml, /actions\/upload-artifact@v7/);
   assert.doesNotMatch(yaml, /paper-build-integrity\.yml|check_paper_content|quality-pulse/);
 });
