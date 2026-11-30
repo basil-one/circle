@@ -1250,6 +1250,11 @@ class CirclePDFBuilder:
                     label_space = r"\addvspace{2pt}"
                 else:
                     body = self._link_preview_lens_resources(body, permalink_to_anchor)
+                    # The standalone Move name also reserves space for its explanation.
+                    body = body.replace(
+                        "\n### Solution\n",
+                        "\n```{=latex}\n\\Needspace{5\\baselineskip}\n```\n\n### Solution\n",
+                    )
                     label_space = ""
                 # Standalone bold labels in the Moves and Lenses introduce the next paragraph.
                 body = re.sub(
