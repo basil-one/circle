@@ -41,7 +41,9 @@
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{4pt plus 1pt minus 1pt}
 \makeatletter
+% Keep a list's opening item with its lead-in.
 \renewcommand{\itemize}{\list{\ifnum\@listdepth=1 \textbullet\else\(\circ\)\fi}{%
+  \@beginparpenalty\@M
   \setlength{\labelsep}{.45em}%
   \setlength{\leftmargin}{1.45em}%
   \setlength{\labelwidth}{\dimexpr\leftmargin-\labelsep\relax}%

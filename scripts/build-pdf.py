@@ -1198,6 +1198,12 @@ class CirclePDFBuilder:
             )
             if self.plop_preview:
                 body = re.sub(r"(?m)^#{1,5}(?= )", r"#\g<0>", body)
+                # Standalone bold labels in the Moves and Lenses introduce the next paragraph.
+                body = re.sub(
+                    r"(?<=\n\n)(\*\*[^*\n]+\*\*)(?=\n\n)",
+                    lambda match: "```{=latex}\n\\Needspace{3\\baselineskip}\n```\n\n" + match[0],
+                    body,
+                )
                 chunks.append(self._preview_opening(body, anchor))
             else:
                 self._append_pdf_anchor(chunks, image, anchor, page_break_needed)
