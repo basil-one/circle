@@ -4,8 +4,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from scripts.orchestration import release_publish as release
 from scripts.common.paper_editions import asset_pairs, filename
+from scripts.orchestration import release_publish as release
 from scripts.paper.release import required_asset_names
 
 VERSION = "0.3.1"

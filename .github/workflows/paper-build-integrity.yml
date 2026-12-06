@@ -34,7 +34,7 @@ jobs:
 
       - name: Record verified editions
         run: |
-          echo '{"editions":{"author":"passed","academic":"passed"}}' > "$RUNNER_TEMP/paper-build-report.json"
+          echo '{"editions":{"author":"passed","academic":"passed"}}' > assets/pdfs/paper-build-report.json
 
       - name: Upload PDF preview
         id: upload
@@ -44,7 +44,7 @@ jobs:
           path: |
             assets/pdfs/circle3-paper-author.pdf
             assets/pdfs/circle3-paper-academic.pdf
-            ${{ runner.temp }}/paper-build-report.json
+            assets/pdfs/paper-build-report.json
           if-no-files-found: error
           retention-days: 30
 
