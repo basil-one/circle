@@ -17,7 +17,7 @@ const jobIds = [
 const validatorIds = ['paper-content-integrity', 'paper-link-integrity', 'paper-rendering-integrity'];
 const job = (result = 'success', status) => ({ result, outputs: { status } });
 const posture = (status, detail) => ({ status, detail });
-const report = (status, ...findings) => ({ status, findings });
+const report = (status, ...findings) => ({ status, findings, editions: { author: 'passed', academic: status } });
 const publication = (status, changes = {}) => ({
   status, detail: 'Published release agrees.', main_sha: mainSha, validator_sha: revision, ...changes
 });
@@ -101,7 +101,7 @@ test('reports thirteen same-cycle checks in order and links the cycle and each a
   needs['paper-publication-integrity'].outputs = publication('passed');
   const artifacts = {
     'dependency-posture': posture('passed'),
-    'circle3-paper-preview': {},
+    'circle3-paper-preview': report('passed'),
     'paper-content-report': report('passed'),
     'paper-link-report': report('passed'),
     'paper-rendering-report': report('passed'),

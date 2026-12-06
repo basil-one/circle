@@ -254,12 +254,13 @@ class PDFLinkInspection:
         self.anchors = anchors
         self.internal_count, self.page_links = 0, []
         toc_pages = [
-            i for i, page in enumerate(self.reader.pages) if toc_label in page.extract_text()
+            i for i, page in enumerate(self.reader.pages) if toc_label and toc_label in page.extract_text()
         ]
-        if len(toc_pages) != 1:
+        if toc_label and len(toc_pages) != 1:
             self.issues.append(
                 f"Table of contents label {toc_label!r} found on {len(toc_pages)} pages"
             )
+        self.shared_pages = not toc_label
         self.toc_start = toc_pages[0] if len(toc_pages) == 1 else -1
         positions = self.anchor_positions()
         self.toc_end = min(
@@ -341,7 +342,7 @@ class PDFLinkInspection:
                 (pos for pos in positions.values() if pos is not None and pos > start),
                 default=len(self.reader.pages),
             )
-            observed = set().union(*self.page_links[start:end])
+            observed = set().union(*self.page_links[start : end + self.shared_pages])
             for kind, target in sorted(targets - observed):
                 self.issues.append(f"Source {anchor!r}: {kind} link to {target!r} is missing")
 
@@ -424,13 +425,14 @@ def bounded_external(url: str, timeout: float):
     return result
 
 
-def audit(path: Path, config: Path, check_network=True, checker=bounded_external):
-    label, toc, routes, site_url, source_links, anchors, normalize_route = paper_expectations(
-        config
-    )
-    issues, sources, named_count, internal_count, outline_count = inspect_pdf(
-        path, label, toc, routes, site_url, source_links, anchors, normalize_route
-    )
+def proceedings_doi_result(url, result):
+    # Remove this exception when the proceedings are published.
+    if url == "https://doi.org/10.64346/PLoP2026p05" and result[1].startswith("HTTP 404 "):
+        return "uncertain", "DOI registration pending proceedings publication (HTTP 404)"
+    return result
+
+
+def check_destinations(sources, check_network, checker, edition):
     results = {}
     deadline = time.monotonic() + 120
     for url in sorted(sources):
@@ -442,8 +444,23 @@ def audit(path: Path, config: Path, check_network=True, checker=bounded_external
         else:
             try:
                 results[url] = checker(url, min(20, remaining))
+                if edition == "academic":
+                    results[url] = proceedings_doi_result(url, results[url])
             except Exception as error:
                 results[url] = ("unavailable", f"network checker failed: {error}")
+    return results
+
+
+def audit(path: Path, config: Path, check_network=True, checker=bounded_external, *, edition="author"):
+    label, toc, routes, site_url, source_links, anchors, normalize_route = paper_expectations(
+        config
+    )
+    if edition == "academic":
+        label, toc = None, {}
+    issues, sources, named_count, internal_count, outline_count = inspect_pdf(
+        path, label, toc, routes, site_url, source_links, anchors, normalize_route
+    )
+    results = check_destinations(sources, check_network, checker, edition)
     broken = [url for url, (category, _) in results.items() if category == "likely broken"]
     uncertain = [url for url, (category, _) in results.items() if category == "uncertain"]
     unavailable = [
@@ -519,9 +536,10 @@ def main():
     parser.add_argument("--json-report", type=Path)
     parser.add_argument("--status-file", type=Path)
     parser.add_argument("--skip-external", action="store_true")
+    parser.add_argument("--edition", choices=("author", "academic"), default="author")
     args = parser.parse_args()
     try:
-        report, state, findings = audit(args.pdf, args.config, not args.skip_external)
+        report, state, findings = audit(args.pdf, args.config, not args.skip_external, edition=args.edition)
     except Exception as error:
         findings = [f"Audit unavailable: {error}; inspect the job and rerun."]
         report, state = (

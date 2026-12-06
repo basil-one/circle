@@ -5,6 +5,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 from scripts.orchestration import release_publish as release
+from scripts.common.paper_editions import asset_pairs, filename
+from scripts.paper.release import required_asset_names
 
 VERSION = "0.3.1"
 HEAD = "a" * 40
@@ -190,7 +192,7 @@ class GitPublicationTests(unittest.TestCase):
         builder = Path(release.BUILDER)
         builder.parent.mkdir()
         builder.write_text(
-            "set -e\nmkdir -p assets/pdfs\ngit rev-parse HEAD > " + str(release.PDF) + "\n"
+            "set -e\nmkdir -p assets/pdfs\ngit rev-parse HEAD > " + str(release.PDF_DIRECTORY / filename("author")) + "\n"
         )
         release.git("add", release.BUILDER)
         self.base = self.commit_changelog(BASE_CHANGELOG)
@@ -303,7 +305,7 @@ class GitPublicationTests(unittest.TestCase):
             self.assertEqual(tag, self.publisher.tag)
             self.assertIn("An approved change.", notes)
             self.assertIsNone(draft)
-            self.assertEqual(pdf.read_text().strip(), source)
+            self.assertEqual((pdf / filename("author")).read_text().strip(), source)
 
         with (
             patch.object(self.publisher, "find_pr", return_value=pr),
@@ -319,7 +321,7 @@ class GitPublicationTests(unittest.TestCase):
         upload.assert_called_once()
         self.assertEqual(self.check_pages.call_count, 2)
 
-    def test_tagged_draft_builds_only_when_no_required_asset_exists(self):
+    def test_tagged_draft_builds_only_when_an_edition_has_no_survivor(self):
         pr = self.merge_candidate("merge")
         source = pr["merge_commit_sha"]
         tag = self.publisher.tag
@@ -327,8 +329,9 @@ class GitPublicationTests(unittest.TestCase):
         release.git("push", "origin", f"refs/tags/{tag}")
         ref = f"refs/tags/{tag}"
         original = release.git("rev-parse", ref)
-        names = sorted(release.required_asset_names(tag))
-        for existing in ([], names[:1], names):
+        names = sorted(required_asset_names(tag))
+        pairs = asset_pairs(tag)
+        for existing in ([], names[:1], [pair[0] for pair in pairs.values()], names):
             with (
                 self.subTest(existing=existing),
                 patch.object(self.publisher, "find_pr", return_value=pr),
@@ -345,7 +348,7 @@ class GitPublicationTests(unittest.TestCase):
                 patch.object(release, "publish_release") as publish,
             ):
                 self.publisher.run()
-                if existing:
+                if all(set(pair) & set(existing) for pair in pairs.values()):
                     build.assert_not_called()
                     publish.assert_called_once()
                     self.assertIsNone(publish.call_args.args[-1])
@@ -355,7 +358,7 @@ class GitPublicationTests(unittest.TestCase):
         self.assertEqual(release.git("rev-parse", ref), original)
 
     def test_published_release_never_builds_or_mutates_even_with_missing_assets(self):
-        names = sorted(release.required_asset_names(self.publisher.tag))
+        names = sorted(required_asset_names(self.publisher.tag))
         for existing in ([], names[:1], names):
             published = {"draft": False, "assets": dict.fromkeys(existing)}
             with (

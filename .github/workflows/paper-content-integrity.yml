@@ -28,35 +28,29 @@ jobs:
       - name: Record checked-out revision
         id: revision
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-      - name: Build fresh PDF for content verification
+      - name: Build both PDFs for content verification
         id: build
-        run: bash scripts/build-paper-pdf.sh
+        run: bash scripts/build-paper-pdf.sh --install-deps
       - name: Check configured paper content
         id: content
-        run: |
-          set +e
-          python3 -m scripts.paper.check_content scripts/plop.paper.config.yaml assets/pdfs/circle3-paper.pdf --report "$RUNNER_TEMP/paper-content-report.json"
-          result=$?
-          set -e
-          case "$result" in
-            0) echo "status=success" >> "$GITHUB_OUTPUT" ;;
-            1) echo "status=failure" >> "$GITHUB_OUTPUT" ;;
-            *) echo "status=incomplete" >> "$GITHUB_OUTPUT" ;;
-          esac
-          exit "$result"
+        run: python3 -m scripts.paper.check_editions content "$RUNNER_TEMP"
       - name: Test content checks on generated PDF
         id: tests
         if: ${{ always() && steps.build.outcome == 'success' }}
-        env:
-          PAPER_PDF_PATH: assets/pdfs/circle3-paper.pdf
-        run: python3 -m unittest discover -s tests/paper -p 'test_content.py' -v
+        run: |
+          for edition in author academic; do
+            PAPER_EDITION="$edition" PAPER_PDF_PATH="assets/pdfs/circle3-paper-$edition.pdf" \
+              python3 -m unittest discover -s tests/paper -p 'test_content.py' -v
+          done
       - name: Upload content findings
         id: upload
         if: ${{ always() && (steps.content.outcome == 'success' || steps.content.outcome == 'failure') }}
         uses: actions/upload-artifact@v7
         with:
           name: paper-content-report
-          path: ${{ runner.temp }}/paper-content-report.json
+          path: |
+            ${{ runner.temp }}/paper-content-report.json
+            ${{ runner.temp }}/paper-content-*.json
           if-no-files-found: error
           retention-days: 30
       - name: Summarize content verification

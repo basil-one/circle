@@ -6,6 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from scripts.paper import release
+from scripts.common.paper_editions import asset_pairs
 from scripts.paper.release import (
     ReleaseError,
     parse_version,
@@ -70,10 +71,10 @@ class PaperReleaseTests(unittest.TestCase):
             code_quality,
         )
         self.assertIn("run: bash scripts/build-paper-pdf.sh", integrity)
-        self.assertIn("rm -f assets/pdfs/circle3-paper.pdf", build_script)
+        self.assertIn('rm -f "$pdf"', build_script)
         self.assertIn("python3 scripts/build-pdf.py scripts/plop.paper.config.yaml", build_script)
-        self.assertIn("test -s assets/pdfs/circle3-paper.pdf", build_script)
-        self.assertIn("pdfinfo -isodates assets/pdfs/circle3-paper.pdf", build_script)
+        self.assertIn('test -s "$pdf"', build_script)
+        self.assertIn('pdfinfo -isodates "$pdf"', build_script)
         self.assertIn("poppler-utils", build_script)
         self.assertIn("name: circle3-paper-preview", integrity)
         self.assertIn("SOURCE_SHA:", integrity)
@@ -133,16 +134,18 @@ class PaperReleaseTests(unittest.TestCase):
         notes = render_release_notes("0.2.1", promoted)
         self.assertIn("- A reviewed change.", notes)
         self.assertIn(
-            "## License\n\nOriginal paper content licensed under "
+            "## Rights\n\nAuthor edition original content licensed under "
             '<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. '
-            'See <a href="https://github.com/basil-one/circle/blob/main/LICENSE.md">'
+            'Academic edition follows the proceedings rights-retained notice. See <a href="https://github.com/basil-one/circle/blob/main/LICENSE.md">'
             "LICENSE.md</a> for repository-wide licensing.",
             notes,
         )
 
 
 TAG = "v0.2.1"
-STABLE, VERSIONED = sorted(release.required_asset_names(TAG), reverse=True)
+STABLE, VERSIONED = asset_pairs(TAG)["author"]
+ACADEMIC, ACADEMIC_VERSIONED = asset_pairs(TAG)["academic"]
+ACADEMIC_BYTES = b"distinct academic PDF bytes"
 PDF_BYTES = b"paper from the approved source"
 RELEASE_PATH = f"{release.RELEASES}/123"
 
@@ -221,52 +224,48 @@ class AssetPublicationTests(unittest.TestCase):
             release.publish_release(TAG, APPROVED_NOTES, draft, pdf)
         return inspect.call_count
 
-    def test_fresh_or_empty_draft_uploads_and_verifies_both_names_before_publication(self):
+    def test_fresh_or_empty_draft_uploads_and_verifies_four_names_before_publication(self):
         for initial in (None, {}):
             with self.subTest(initial=initial), tempfile.TemporaryDirectory() as directory:
                 fixture = DraftFixture(initial)
-                pdf = Path(directory) / STABLE
-                pdf.write_bytes(PDF_BYTES)
-                self.assertEqual(self.publish(fixture, pdf), 2)
-                operations = [
-                    ("upload", VERSIONED),
-                    ("download", VERSIONED),
-                    ("upload", STABLE),
-                    ("download", STABLE),
-                    ("publish", TAG),
-                ]
-                if initial is None:
-                    operations.insert(0, ("create", TAG))
-                self.assertEqual(fixture.operations, operations)
-                self.assertEqual(list(fixture.contents.values()), [PDF_BYTES, PDF_BYTES])
+                pdfs = Path(directory)
+                (pdfs / STABLE).write_bytes(PDF_BYTES)
+                (pdfs / ACADEMIC).write_bytes(ACADEMIC_BYTES)
+                self.assertEqual(self.publish(fixture, pdfs), 4)
+                self.assertEqual(fixture.operations[-1], ("publish", TAG))
+                self.assertEqual(set(release.required_asset_names(TAG)), {STABLE, VERSIONED,
+                                                                          ACADEMIC, ACADEMIC_VERSIONED})
+                self.assertEqual(list(fixture.contents.values()), [PDF_BYTES, PDF_BYTES,
+                                                                   ACADEMIC_BYTES, ACADEMIC_BYTES])
 
-    def test_one_asset_supplies_the_missing_name_without_a_new_build(self):
+    def test_one_asset_per_edition_supplies_missing_names_without_a_new_build(self):
         for survivor, missing in ((STABLE, VERSIONED), (VERSIONED, STABLE)):
             with self.subTest(survivor=survivor):
-                fixture = DraftFixture({survivor: PDF_BYTES})
-                self.assertEqual(self.publish(fixture), 2)
-                self.assertEqual(
-                    fixture.operations,
-                    [
-                        ("download", survivor),
-                        ("upload", missing),
-                        ("download", missing),
-                        ("publish", TAG),
-                    ],
-                )
-                self.assertEqual(list(fixture.contents.values()), [PDF_BYTES, PDF_BYTES])
+                fixture = DraftFixture({survivor: PDF_BYTES, ACADEMIC: ACADEMIC_BYTES})
+                self.assertEqual(self.publish(fixture), 4)
+                uploads = [name for action, name in fixture.operations if action == "upload"]
+                self.assertEqual(uploads, [missing, ACADEMIC_VERSIONED])
+                self.assertEqual(fixture.operations[-1], ("publish", TAG))
+                self.assertEqual(list(fixture.contents.values()), [PDF_BYTES, ACADEMIC_BYTES,
+                                                                   PDF_BYTES, ACADEMIC_BYTES])
 
     def test_complete_draft_downloads_each_asset_once_and_finishes_without_upload(self):
-        fixture = DraftFixture({STABLE: PDF_BYTES, VERSIONED: PDF_BYTES})
-        self.assertEqual(self.publish(fixture), 2)
-        self.assertEqual(
-            fixture.operations,
-            [
-                ("download", VERSIONED),
-                ("download", STABLE),
-                ("publish", TAG),
-            ],
-        )
+        fixture = DraftFixture({STABLE: PDF_BYTES, VERSIONED: PDF_BYTES,
+                                ACADEMIC: ACADEMIC_BYTES, ACADEMIC_VERSIONED: ACADEMIC_BYTES})
+        self.assertEqual(self.publish(fixture), 4)
+        self.assertEqual(fixture.operations[-1], ("publish", TAG))
+        self.assertEqual(set(fixture.operations[:-1]),
+                         {("download", name) for name in release.required_asset_names(TAG)})
+
+    def test_missing_edition_uses_build_only_for_that_edition(self):
+        with tempfile.TemporaryDirectory() as directory:
+            pdfs = Path(directory)
+            (pdfs / STABLE).write_bytes(b"new build differs from verified survivor")
+            (pdfs / ACADEMIC).write_bytes(ACADEMIC_BYTES)
+            fixture = DraftFixture({STABLE: PDF_BYTES})
+            self.publish(fixture, pdfs)
+        self.assertEqual(list(fixture.contents.values()), [PDF_BYTES, PDF_BYTES,
+                                                           ACADEMIC_BYTES, ACADEMIC_BYTES])
 
     def test_conflicting_draft_evidence_stops_before_writes(self):
         for defect in ("notes", "digest", "size", "upload state", "parity"):

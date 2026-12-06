@@ -15,6 +15,7 @@ The framing + conclusion sections remain fully template-driven; this script only
 builds the *body* content that pandoc injects into the LaTeX template.
 """
 
+import argparse
 import logging
 import re
 import shutil
@@ -189,7 +190,8 @@ def simple_yaml_load(content: str) -> dict:
 class CirclePDFBuilder:
     """Build Circle3 multi-pattern PDF."""
 
-    def __init__(self, config_path: str, workspace_root: str | None = None):
+    def __init__(self, config_path: str, workspace_root: str | None = None, *, edition="author"):
+        self.edition = edition
         self.config_path = Path(config_path)
         self.root_dir = Path(workspace_root) if workspace_root else self.config_path.parent.parent
 
@@ -291,6 +293,8 @@ class CirclePDFBuilder:
 
     def _get_pdf_engine(self) -> str:
         """Return the configured PDF engine (default: xelatex)."""
+        if self.edition == "academic":
+            return "pdflatex"
         output_cfg = self.config.get("output")
         if not isinstance(output_cfg, dict):
             raise ValueError("Config section 'output' must be a mapping/object")
@@ -1419,6 +1423,18 @@ class CirclePDFBuilder:
             back_matter_markdown,
             back_matter_anchor,
         )
+        if self.edition == "academic":
+            from paper.academic import anchored_heading, manuscript
+
+            body = manuscript(
+                planned_sections,
+                anchored_heading(intro_markdown, intro_anchor, -1),
+                anchored_heading(discussion_main_markdown, discussion_anchor, -1),
+                anchored_heading(conclusion_main_markdown, conclusion_anchor, -1),
+                anchored_heading(back_matter_markdown, back_matter_anchor),
+            )
+            return self._clean_pdf_markdown(body, permalink_to_anchor), []
+
         if intro_markdown and include_intro_in_toc and intro_label:
             toc_items.append({"kind": "section", "label": intro_label, "anchor": intro_anchor})
 
@@ -1669,11 +1685,30 @@ class CirclePDFBuilder:
         self._append_optional_pandoc_arguments(args, keywords_lines, copyright_notice)
         return args, framing, framing_abstract, conclusion_main
 
+    def _build_academic(self, markdown_content, output_path):
+        from paper.academic import build
+
+        framing = self.config["framing"]
+        metadata = self.config["metadata"]
+        abstract = self._get_markdown_content(framing, inline_key="abstract", file_key="abstract_file")
+        variables = {
+            "title": self._escape_latex_text(metadata["title"]),
+            "author": self._escape_latex_text(metadata["author"]),
+            "email": metadata["email"],
+            "keywords": self._escape_latex_text(", ".join(metadata["keywords"])),
+            "abstract": self._markdown_to_latex(abstract),
+            "abstract_anchor": self._get_framing_abstract_toc_settings()[1],
+        }
+        build(markdown_content, variables, output_path)
+        return True
+
     def _call_pandoc(
         self, markdown_content: str, output_path: Path, *, short_toc: str = ""
     ) -> bool:
         """Call pandoc with custom template."""
         try:
+            if self.edition == "academic":
+                return self._build_academic(markdown_content, output_path)
             template_path = self.config_path.parent / "template.tex"
             if not template_path.exists():
                 logger.error(f"LaTeX template not found: {template_path}")
@@ -1795,7 +1830,7 @@ class CirclePDFBuilder:
 
         # Save intermediate markdown for inspection (to /tmp)
         debug_md_path = (
-            Path(tempfile.gettempdir()) / f"{self.config_path.stem}.debug-intermediate.md"
+            Path(tempfile.gettempdir()) / f"{self.config_path.stem}.{self.edition}.debug-intermediate.md"
         )
         try:
             with open(debug_md_path, "w", encoding="utf-8") as f:
@@ -1817,6 +1852,10 @@ class CirclePDFBuilder:
         if not out_dir_path.is_absolute():
             out_dir_path = (self.root_dir / out_dir_path).resolve()
 
+        if self.edition == "academic":
+            from common.paper_editions import filename
+
+            output_filename = filename(self.edition)
         output_path = out_dir_path / output_filename
 
         output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -1838,19 +1877,11 @@ def main() -> None:
     script_dir = Path(__file__).parent
     workspace_root = script_dir.parent
 
-    # Require an explicit config path.
-    # Example: python3 scripts/build-pdf.py scripts/plop.paper.config.yaml
-    if len(sys.argv) <= 1:
-        logger.error(
-            "Missing config file argument. Usage: python3 scripts/build-pdf.py <config.yaml>"
-        )
-        raise SystemExit(2)
-
-    config_path = Path(sys.argv[1])
-    if not config_path.is_absolute():
-        config_path = (Path.cwd() / config_path).resolve()
-
-    builder = CirclePDFBuilder(str(config_path), str(workspace_root))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("config", type=Path)
+    parser.add_argument("--edition", choices=("author", "academic"), default="author")
+    args = parser.parse_args()
+    builder = CirclePDFBuilder(str(args.config.resolve()), str(workspace_root), edition=args.edition)
     success = builder.build()
 
     raise SystemExit(0 if success else 1)

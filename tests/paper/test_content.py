@@ -115,7 +115,7 @@ class PaperContentTests(unittest.TestCase):
                 self.assertEqual(json.loads(Path(report).read_text())["status"], "incomplete")
 
     def test_confirmed_failure_retains_incomplete_findings(self):
-        def result(_builder, _text, _destinations, incomplete):
+        def result(_builder, _text, _destinations, incomplete, *, shared_pages):
             incomplete.append("citation conversion unavailable")
             return ["discussion fragment missing"]
 
@@ -155,6 +155,7 @@ class ActualPaperTests(unittest.TestCase):
         cls.builder = content.BUILD_PDF.CirclePDFBuilder(
             str(ROOT / "scripts/plop.paper.config.yaml"), str(ROOT)
         )
+        cls.options = {"shared_pages": os.environ.get("PAPER_EDITION") == "academic"}
         pdf = os.environ["PAPER_PDF_PATH"]
         cls.text = content.run_tool(["pdftotext", "-layout", pdf, "-"])
         dests = content.run_tool(["pdfinfo", "-dests", pdf])
@@ -164,7 +165,7 @@ class ActualPaperTests(unittest.TestCase):
         }
 
     def test_actual_pdf_passes_and_missing_body_page_fails(self):
-        self.assertEqual(content.check_content(self.builder, self.text, self.destinations), [])
+        self.assertEqual(content.check_content(self.builder, self.text, self.destinations, **self.options), [])
         blocks, _, _ = content.plan(self.builder)
         pattern = next(block for block in blocks if block[0].startswith("_moves/"))
         start = self.destinations[pattern[1]]
@@ -173,14 +174,14 @@ class ActualPaperTests(unittest.TestCase):
         pages = self.text.split("\f")
         for index in range(start, end - 1):
             pages[index] = ""
-        errors = content.check_content(self.builder, "\f".join(pages), self.destinations)
+        errors = content.check_content(self.builder, "\f".join(pages), self.destinations, **self.options)
         self.assertTrue(any(pattern[0] in error and "fragment" in error for error in errors))
 
     def test_actual_pdf_missing_citation_marker_fails(self):
         annotation = self.builder._get_citation_annotations()[0]["annotation"]
         self.assertIn(annotation, self.text)
         errors = content.check_content(
-            self.builder, self.text.replace(annotation, ""), self.destinations
+            self.builder, self.text.replace(annotation, ""), self.destinations, **self.options
         )
         self.assertTrue(any("citations[0]" in error and "marker" in error for error in errors))
 
