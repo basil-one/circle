@@ -28,16 +28,23 @@ jobs:
         id: tests
         run: python3 -m unittest discover -s tests/paper -p 'test_config.py' -v
 
-      - name: Build and verify fresh author-edition PDF
+      - name: Build and verify fresh Author and Academic PDFs
         id: build
-        run: bash scripts/build-paper-pdf.sh
+        run: bash scripts/build-paper-pdf.sh --install-deps
+
+      - name: Record verified editions
+        run: |
+          echo '{"editions":{"author":"passed","academic":"passed"}}' > "$RUNNER_TEMP/paper-build-report.json"
 
       - name: Upload PDF preview
         id: upload
         uses: actions/upload-artifact@v7
         with:
           name: circle3-paper-preview
-          path: assets/pdfs/circle3-paper.pdf
+          path: |
+            assets/pdfs/circle3-paper-author.pdf
+            assets/pdfs/circle3-paper-academic.pdf
+            ${{ runner.temp }}/paper-build-report.json
           if-no-files-found: error
           retention-days: 30
 
@@ -58,8 +65,8 @@ jobs:
             echo "Any failed or unavailable step requires inspection of its logs and a rerun."
             echo
             if [ -n "$ARTIFACT_URL" ]; then
-              echo "[Download the preview PDF]($ARTIFACT_URL)"
+              echo "[Download both preview PDFs]($ARTIFACT_URL)"
             else
-              echo "Preview PDF unavailable."
+              echo "Preview PDFs unavailable."
             fi
           } >> "$GITHUB_STEP_SUMMARY"

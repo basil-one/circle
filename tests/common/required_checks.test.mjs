@@ -184,9 +184,9 @@ test('all twelve current Common, Site, and Paper checks have substantive evidenc
     assert.match(workflow, /git rev-parse HEAD/);
     assert.match(workflow, /SOURCE_SHA: \$\{\{ steps\.revision\.outputs\.sha \}\}/);
   }
-  assert.match(content, /python3 -m scripts\.paper\.check_content scripts\/plop\.paper\.config\.yaml assets\/pdfs\/circle3-paper\.pdf/);
+  assert.match(content, /python3 -m scripts\.paper\.check_editions content/);
   assert.match(content, /value: \$\{\{ jobs\.paper-content-integrity\.outputs\.status \}\}/);
-  assert.match(content, /PAPER_PDF_PATH: assets\/pdfs\/circle3-paper\.pdf/);
+  assert.match(content, /PAPER_PDF_PATH="assets\/pdfs\/circle3-paper-\$edition\.pdf"/);
   assert.match(content, /if: \$\{\{ always\(\) && steps\.build\.outcome == 'success' \}\}/);
   assert.match(content, /name: paper-content-report/);
   assert.doesNotMatch(content, /download-artifact|name: circle3-paper-preview|paper-results:/);
@@ -196,7 +196,7 @@ test('all twelve current Common, Site, and Paper checks have substantive evidenc
   assert.match(link, /SOURCE_SHA: \$\{\{ steps\.checkout\.outputs\.commit \}\}/);
   assert.match(link, /--require-hashes --only-binary=:all:/);
   assert.match(link, /unittest discover -s tests\/paper -p test_links\.py/);
-  assert.match(link, /python" -m scripts\.paper\.check_links/);
+  assert.match(link, /python" -m scripts\.paper\.check_editions links/);
   assert.match(link, /name: paper-link-report/);
   const rendering = await readFile(new URL('../../.github/workflows/paper-rendering-integrity.yml', import.meta.url), 'utf8');
   assert.match(rendering, /run: bash scripts\/build-paper-pdf\.sh/);
@@ -204,7 +204,7 @@ test('all twelve current Common, Site, and Paper checks have substantive evidenc
   assert.match(rendering, /git rev-parse HEAD/);
   assert.match(rendering, /SOURCE_SHA: \$\{\{ steps\.revision\.outputs\.sha \}\}/);
   assert.match(rendering, /unittest discover -s tests\/paper -p 'test_rendering\.py'/);
-  assert.match(rendering, /python3 -m scripts\.paper\.check_rendering/);
+  assert.match(rendering, /python3 -m scripts\.paper\.check_editions rendering/);
   assert.match(rendering, /name: paper-rendering-report/);
   assert.match(rendering, /value: \$\{\{ jobs\.paper-rendering-integrity\.outputs\.status \}\}/);
   assert.match(codeQuality, /id: invalid_permissions/);

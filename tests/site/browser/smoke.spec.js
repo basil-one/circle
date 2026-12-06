@@ -158,9 +158,14 @@ test("the published-paper page links to the current release artifact", async ({
   page,
 }) => {
   await page.goto("/paper/");
-  const download = page.getByRole("link", { name: /download/i });
-  await expect(download).toBeVisible();
-  expect(await download.getAttribute("href")).toContain("circle3-paper.pdf");
+  const downloads = page.locator("main a[download]");
+  const base = "https://github.com/basil-one/circle/releases/latest/download";
+  await expect(downloads).toHaveCount(2);
+  await expect(downloads.nth(0)).toHaveText("Author edition — illustrated");
+  await expect(downloads.nth(0)).toHaveAttribute("href", `${base}/circle3-paper-author.pdf`);
+  await expect(downloads.nth(1)).toHaveText("Academic edition — proceedings format");
+  await expect(downloads.nth(1)).toHaveAttribute("href", `${base}/circle3-paper-academic.pdf`);
+  await expect(downloads.nth(1).locator("..")).toContainText("draft until proceedings publication");
 });
 
 test("site routes are generated as rendered pages", async () => {

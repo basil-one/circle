@@ -5,7 +5,8 @@ url: https://circle.basil.one
 baseurl: ""
 repository_url: https://github.com/basil-one/circle
 # Resolves to whichever GitHub Release is currently marked latest.
-paper_pdf_url: https://github.com/basil-one/circle/releases/latest/download/circle3-paper.pdf
+paper_author_pdf_url: https://github.com/basil-one/circle/releases/latest/download/circle3-paper-author.pdf
+paper_academic_pdf_url: https://github.com/basil-one/circle/releases/latest/download/circle3-paper-academic.pdf
 # Keep plugins list explicit so GitHub Pages matches local builds.
 plugins: []
 action_links:
@@ -27,6 +28,7 @@ collections:
 
 exclude:
   - scripts
+  - assets/pdfs
   - vendor
   - .bundle
   - .sass-cache

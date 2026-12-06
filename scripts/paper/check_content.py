@@ -87,7 +87,7 @@ def plan(builder):
     return blocks, sections, back
 
 
-def block_text(blocks, pages, destinations):
+def block_text(blocks, pages, destinations, *, shared_pages=False):
     result = {}
     for index, (label, anchor, _) in enumerate(blocks):
         start = destinations.get(anchor)
@@ -101,7 +101,7 @@ def block_text(blocks, pages, destinations):
             if next_page:
                 if next_page < start:
                     raise ValueError(f"{label}: destination {anchor!r} is out of document order")
-                end = max(start, next_page - 1)
+                end = max(start, next_page if shared_pages else next_page - 1)
                 break
         result[anchor] = (start, end, "\n".join(pages[start - 1 : end]))
     return result
@@ -209,14 +209,22 @@ def check_citation(builder, index, rule, patterns, scopes, references, incomplet
     return errors
 
 
-def check_content(builder, pdf_text, destinations, incomplete=None):
+def academic_body(page, index):
+    if index > 1:
+        page = re.sub(r"^.*PLoP 2026, October 19.*Ottawa, Ontario, Canada.*\n", "", page, count=1)
+    return re.sub(rf"(?m)^\s*{index}\s*\Z", "", page)
+
+
+def check_content(builder, pdf_text, destinations, incomplete=None, *, shared_pages=False):
     if incomplete is None:
         incomplete = []
     blocks, sections, back = plan(builder)
     pages = pdf_text.split("\f")
     if pages[-1] == "":
         pages.pop()
-    scopes = block_text(blocks, pages, destinations)
+    if shared_pages:
+        pages = [academic_body(page, index) for index, page in enumerate(pages, 1)]
+    scopes = block_text(blocks, pages, destinations, shared_pages=shared_pages)
     errors = source_errors(blocks, scopes)
     errors.extend(citation_errors(builder, sections, scopes, back, incomplete))
     back_anchor = next((anchor for label, anchor, _ in blocks if label == "back matter"), None)
@@ -243,6 +251,7 @@ def main():
     parser.add_argument("config")
     parser.add_argument("pdf")
     parser.add_argument("--report")
+    parser.add_argument("--edition", choices=("author", "academic"), default="author")
     args = parser.parse_args()
     status = "passed"
     incomplete = []
@@ -254,7 +263,9 @@ def main():
             name: int(page)
             for page, name in re.findall(r'(?m)^\s*(\d+)\s+\[.*?\]\s+"([^"]+)"\s*$', dests)
         }
-        errors = check_content(builder, text, destinations, incomplete)
+        errors = check_content(
+            builder, text, destinations, incomplete, shared_pages=args.edition == "academic"
+        )
     except (
         OSError,
         ValueError,

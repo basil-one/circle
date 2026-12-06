@@ -16,6 +16,7 @@ from scripts.paper.release import (
     REPOSITORY,
     ReleaseError,
     changelog_versions,
+    draft_needs_build,
     get_release,
     git_tags,
     latest_stable_tag,
@@ -25,7 +26,6 @@ from scripts.paper.release import (
     release_section,
     render_release_notes,
     require_unpublished,
-    required_asset_names,
     stable_tag_versions,
     validate_latest_release,
 )
@@ -47,7 +47,7 @@ CHECKS = (
 EXPECTED_CHECK_APP_ID = 15368
 SHA = re.compile(r"[0-9a-f]{40}")
 BUILDER = "scripts/build-paper-pdf.sh"
-PDF = Path("assets/pdfs/circle3-paper.pdf")
+PDF_DIRECTORY = Path("assets/pdfs")
 BOT = (
     "-c",
     "user.name=github-actions[bot]",
@@ -399,7 +399,7 @@ class Publisher:
                 env.pop("GH_TOKEN", None)
                 env.pop("GITHUB_TOKEN", None)
                 print(f"Building Circle3 paper from {source}.", flush=True)
-                subprocess.run(["bash", BUILDER], cwd=checkout, env=env, check=True, timeout=3600)
+                subprocess.run(["bash", BUILDER, "--install-deps"], cwd=checkout, env=env, check=True, timeout=3600)
                 # The build can take time. Refresh the Gate evidence before any release writes.
                 current = self.pr(pr["number"])
                 head = pr["head"]["sha"]
@@ -409,11 +409,11 @@ class Publisher:
                 ) != (head, source):
                     raise PublishError("The checked PR changed during the build.")
                 verify_checks(check_pages(head), head)
-                self.finalize(source, tagged, self.unpublished_release(tagged), checkout / PDF)
+                self.finalize(source, tagged, self.unpublished_release(tagged), checkout / PDF_DIRECTORY)
             finally:
                 git("worktree", "remove", "--force", str(checkout))
 
-    def finalize(self, source, tagged, release, pdf=None):
+    def finalize(self, source, tagged, release, pdf_directory=None):
         main = self.fetch_main()
         if not is_ancestor(source, main) or self.tag_source() != tagged:
             raise PublishError("Verified source ancestry or release tag changed.")
@@ -422,7 +422,7 @@ class Publisher:
         if not tagged:
             git(*BOT, "tag", "-a", self.tag, source, "-m", f"Release {self.tag}")
             git("push", "origin", f"refs/tags/{self.tag}")
-        publish_release(self.tag, render_release_notes(self.version, approved), release, pdf)
+        publish_release(self.tag, render_release_notes(self.version, approved), release, pdf_directory)
         print(
             f"Published {self.tag} at {source}: https://github.com/{REPOSITORY}/releases/tag/{self.tag}"
         )
@@ -443,7 +443,7 @@ class Publisher:
             pr = self.prepare_pr(main, pr)
         pr, source = self.await_merge(pr)
         release = self.unpublished_release(tagged)
-        if release and required_asset_names(self.tag) & release["assets"].keys():
+        if not draft_needs_build(self.tag, release):
             # Draft recovery can skip the build that normally installs Poppler.
             if not shutil.which("pdfinfo"):
                 subprocess.run(["sudo", "apt-get", "update"], check=True, timeout=180)

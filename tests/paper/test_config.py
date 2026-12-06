@@ -141,7 +141,7 @@ class CopyrightNoticeConfigTests(unittest.TestCase):
 
             self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
             self.assertIn("deliberate generation failure", result.stderr)
-            self.assertFalse((output / "circle3-paper.pdf").exists())
+            self.assertFalse((output / "circle3-paper-author.pdf").exists())
 
     def test_template_places_only_configured_notice_in_existing_slot(self):
         template = (ROOT / "scripts/template.tex").read_text()

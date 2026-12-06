@@ -1,116 +1,78 @@
-# PDF build (Circle3 / PLoP paper)
+# Circle3 paper builds and releases
 
-Build the Circle3 PLoP paper PDF using Pandoc + a LaTeX PDF engine (default: `xelatex`).
+Both editions use the same approved manuscript and citation configuration. The illustrated
+Author edition uses the existing XeLaTeX template and Noto fonts. The text-focused Academic
+edition uses pdfLaTeX and the native single-column `acmlarge` format from modern ACM `acmart`.
 
-## Prerequisites
+## Prerequisites and local build
 
-This pipeline shells out to external tools:
+On Debian/Ubuntu, install the dependencies and build both editions from the repository root.
 
-- **Pandoc** (`pandoc`) — converts the assembled Markdown into PDF.
-- **TeX/LaTeX** (TeX Live) — provides the PDF engine. Default is **XeLaTeX** (`xelatex`).
-- **Fonts + fontconfig** — the LaTeX template uses system fonts (via `fontspec`). The default styling expects **Noto Sans**.
-
-### Linux (Debian/Ubuntu)
-
-Install everything needed for the default config (`--pdf-engine=xelatex` + Noto fonts):
-
-```bash
-sudo apt-get update
-sudo apt-get install -y \
-  pandoc \
-  texlive-xetex \
-  texlive-latex-recommended \
-  texlive-latex-extra \
-  texlive-fonts-recommended \
-  fontconfig \
-  fonts-noto-core \
-  fonts-noto-ui-core
-
-# Refresh font cache (usually automatic, but helpful in containers)
-fc-cache -f -v
+```sh
+bash scripts/build-paper-pdf.sh --install-deps
 ```
 
-Quick sanity checks:
+With Pandoc, TeX Live (including XeLaTeX, pdfLaTeX, Libertine, NewTX, Inconsolata, and
+Kastrup), Noto Sans/Serif, and Poppler already installed, run `bash scripts/build-paper-pdf.sh`.
+On macOS use Pandoc, MacTeX, Noto fonts, and Poppler.
 
-```bash
-pandoc --version
-xelatex --version
-fc-match "Noto Sans"
-```
+The Academic build retrieves the pinned acmart 2.22 sources (identical to the CTAN
+distribution) and the [Hillside DOI patch](https://drive.google.com/file/d/1ls79MMzcZ3EULI17f96lzDiTT3WzuPjS/view?usp=sharing).
+It verifies their hashes before running TeX. [SugarLoaf PLoP 2022](https://www.plopcon.org/pastplops/2022/index.php?nav=sl-ploppaperscfp)
+provides the single-column ACM precedent. The build validates US Letter and embedded Type 1
+fonts on the Academic output.
 
-#### Common errors and what to install (Linux)
+The two outputs are `assets/pdfs/circle3-paper-author.pdf` and
+`assets/pdfs/circle3-paper-academic.pdf`. To build just one locally, run
+`python3 scripts/build-pdf.py scripts/plop.paper.config.yaml --edition author` or
+use `--edition academic`. Intermediate Markdown is written to the system temporary
+directory as `plop.paper.config.EDITION.debug-intermediate.md`. To export Pasture submission
+5, copy the Academic PDF to `5-basil.pdf`. Keep that submission name out of the release.
 
-- `bash: pandoc: command not found`
+## Preview and verification
 
-  ```bash
-  sudo apt-get update
-  sudo apt-get install -y pandoc
-  ```
+[Paper: Build Integrity](../.github/workflows/paper-build-integrity.yml) and
+[Paper: Preview](../.github/workflows/paper-preview.yml) upload both PDFs in the
+`circle3-paper-preview` artifact. Build Integrity runs in the Quality Gate and Quality Pulse.
+Content, Link, and Rendering Integrity independently build both editions and report each
+edition's findings. Open both PDFs for visual review, including the rights notices, page
+breaks, all three Leadership Lenses, and the Academic proceedings details.
 
-- `PDF engine 'xelatex' is not installed`
+## Reviewed release and recovery
 
-  ```bash
-  sudo apt-get update
-  sudo apt-get install -y texlive-xetex
-  ```
+Follow the [release conventions](../.github/CONVENTIONS.md#changelog-and-releases).
+For an authorized version, use [Release Publish](../.github/workflows/release-publish.yml)
+and review its changelog-only PR through the Quality Gate. The workflow builds from the
+approved revision and publishes the four assets together.
 
-- `Package fontspec Error: The font "Noto Sans" cannot be found`
+| Edition | Reader download | Versioned download | Rights |
+| --- | --- | --- | --- |
+| Author | `circle3-paper-author.pdf` | `circle3-paper-author-vX.Y.Z.pdf` | CC BY-SA 4.0 for original content |
+| Academic | `circle3-paper-academic.pdf` | `circle3-paper-academic-vX.Y.Z.pdf` | Proceedings rights retained |
 
-  ```bash
-  sudo apt-get update
-  sudo apt-get install -y fonts-noto-core fonts-noto-ui-core fontconfig
-  fc-cache -f -v
-  ```
+Stable and versioned files must be byte-identical within each edition. The stable
+GitHub Release URLs are used on `/paper/`. Until the first two-edition release is
+published, the page also provides the v0.3.4 illustrated download and the Site Link check
+reports an edition-specific 404 as pending only while v0.3.4 is still the latest release.
+After the first two-edition release, remove the transition note and v0.3.4 fallback.
+When the proceedings are published, remove the Academic draft label and prepublication
+DOI advisory in the Paper Link auditor.
 
-  If you don’t want to install Noto, change the template/config to a font that exists in your environment.
+Rerun Release Publish with the same version to resume an interrupted draft. For each
+edition, if either verified asset survives, use those exact bytes to complete the pair.
+If an edition has no surviving asset, rebuild from the approved revision and use the
+fresh PDF for that edition. Release Publish checks each pair and the draft identity before
+making the release public. Conflicting draft evidence requires human review.
 
-### macOS
-
-```bash
-brew install pandoc
-brew install --cask mactex-no-gui
-```
-
-If you hit a `Noto Sans` error, install the font (or change `mainfont`/template settings if applicable):
-
-```bash
-brew install --cask font-noto-sans
-```
-
-### Notes
-
-- The PDF engine is configurable via `pdf_engine` in `scripts/plop.paper.config.yaml` (or under `output.pdf_engine`). The default is `xelatex`.
-- The build script checks for `pandoc` and the selected PDF engine on `PATH`. Missing fonts show up later as a LaTeX `fontspec` error.
-
-## Run
-
-```bash
-python3 scripts/build-pdf.py scripts/plop.paper.config.yaml
-```
-
-- Output: `assets/pdfs/circle3-paper.pdf`
-- Intermediate markdown (for debugging): `/tmp/plop.paper.config.debug-intermediate.md` (derived from the config filename)
-
-## Paper Workflows
-
-See [Quality Stance](../.github/QUALITY.md#capabilities-in-operation) for the complete capability inventory.
-
-- **[Paper: Build Integrity](../.github/workflows/paper-build-integrity.yml)** — Runs on every pull request to `main` and in Quality Pulse; verifies a fresh, nonempty, readable author-edition PDF and provides a downloadable preview.
-- **[Paper: Preview](../.github/workflows/paper-preview.yml)** — Runs the same build on demand.
-- **[Release Publish](../.github/workflows/release-publish.yml)** — Publishes a versioned milestone and its reviewed paper. Follow the [release conventions](../.github/CONVENTIONS.md#changelog-and-releases).
-
-Each release includes [`circle3-paper.pdf`](https://github.com/basil-one/circle/releases/latest/download/circle3-paper.pdf) for the website and `circle3-paper-vX.Y.Z.pdf` for citation and archival links. The PDFs must be readable and byte-identical. Release notes include the version entry from `CHANGELOG.md` and shared paper and licensing information.
-
-### PDFs and interrupted drafts
-
-Release Publish builds and validates the paper in a detached checkout of the approved revision for a new release or a draft with neither required PDF. If one verified draft PDF survives, the workflow uploads those same bytes under the missing name. If both are present, it verifies them and can finish the draft without rebuilding. Each PDF must match its asset metadata and the other download before publication.
-
-Use Paper Publication Integrity to verify published downloads. Missing or conflicting assets on a published release require a human repair decision.
+Use [Paper: Publication Integrity](../.github/workflows/paper-publication-integrity.yml)
+or Quality Pulse to verify release identity, the stable and versioned public downloads,
+and pairwise parity. The validator can still verify the legacy release while the first
+two-edition release is pending. A defect in a published release requires a human repair decision.
 
 ## Inputs
 
 - `scripts/plop.paper.config.yaml` — build config (strict)
-- `scripts/template.tex` — LaTeX template
+- `scripts/template.tex` and `scripts/paper/academic.tex` — edition templates
 - `scripts/paper/` — content, link, rendering, and publication integrity validators
 - `tests/paper/` — paper build, release helper, and validator tests
 - `scripts/content/*.md` — longform markdown blocks referenced by the config

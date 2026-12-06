@@ -1,20 +1,23 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-sudo apt-get update
-sudo apt-get install -y \
-  pandoc \
-  texlive-xetex \
-  texlive-latex-recommended \
-  texlive-latex-extra \
-  texlive-fonts-recommended \
-  fontconfig \
-  fonts-noto-core \
-  fonts-noto-ui-core \
-  poppler-utils
-fc-cache -f -v
+if [[ "${1:-}" == --install-deps ]]; then
+  sudo apt-get update
+  sudo apt-get install -y \
+    pandoc texlive-xetex texlive-latex-recommended texlive-latex-extra \
+    texlive-fonts-recommended texlive-fonts-extra \
+    fontconfig fonts-noto-core fonts-noto-ui-core poppler-utils
+fi
 
-rm -f assets/pdfs/circle3-paper.pdf
-python3 scripts/build-pdf.py scripts/plop.paper.config.yaml
-test -s assets/pdfs/circle3-paper.pdf
-pdfinfo -isodates assets/pdfs/circle3-paper.pdf >/dev/null
+result=0
+for edition in author academic; do
+  pdf="assets/pdfs/circle3-paper-${edition}.pdf"
+  echo "Building the ${edition} edition."
+  rm -f "$pdf"
+  if ! python3 scripts/build-pdf.py scripts/plop.paper.config.yaml --edition "$edition" ||
+    ! test -s "$pdf" || ! pdfinfo -isodates "$pdf" >/dev/null; then
+    echo "::error::The ${edition} edition failed to build a readable PDF."
+    result=1
+  fi
+done
+exit "$result"

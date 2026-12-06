@@ -31,35 +31,12 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/paper-links-venv"
           "$RUNNER_TEMP/paper-links-venv/bin/python" -m pip install --require-hashes --only-binary=:all: -r scripts/paper/requirements-links.txt
-      - name: Build and verify fresh author-edition PDF
+      - name: Build and verify fresh Author and Academic PDFs
         id: build
-        run: bash scripts/build-paper-pdf.sh
+        run: bash scripts/build-paper-pdf.sh --install-deps
       - name: Audit fresh PDF links
         id: audit
-        run: |
-          set +e
-          "$RUNNER_TEMP/paper-links-venv/bin/python" -m scripts.paper.check_links \
-            assets/pdfs/circle3-paper.pdf --report "$RUNNER_TEMP/paper-link-report.md" \
-            --json-report "$RUNNER_TEMP/paper-link-report.json" \
-            --status-file "$RUNNER_TEMP/paper-link-status"
-          result=$?
-          set -e
-          outcome="$(cat "$RUNNER_TEMP/paper-link-status" 2>/dev/null || true)"
-          case "$outcome:$result" in
-            passed:0) status=success ;;
-            failed:*) status=failure ;;
-            advisory:3) status=advisory ;;
-            *) status=incomplete ;;
-          esac
-          if [ "$status" = failure ] || [ "$status" = incomplete ]; then
-            echo "status=$status" >> "$GITHUB_OUTPUT"
-            exit 1
-          fi
-          if [ ! -s "$RUNNER_TEMP/paper-link-report.md" ] || [ ! -s "$RUNNER_TEMP/paper-link-report.json" ]; then
-            echo "status=incomplete" >> "$GITHUB_OUTPUT"
-            exit 1
-          fi
-          echo "status=$status" >> "$GITHUB_OUTPUT"
+        run: "$RUNNER_TEMP/paper-links-venv/bin/python" -m scripts.paper.check_editions links "$RUNNER_TEMP"
       - name: Test PDF link auditor
         id: tests
         if: ${{ always() && steps.build.outcome == 'success' && steps.tools.outcome == 'success' }}
@@ -72,7 +49,8 @@ jobs:
           name: paper-link-report
           path: |
             ${{ runner.temp }}/paper-link-report.json
-            ${{ runner.temp }}/paper-link-report.md
+            ${{ runner.temp }}/paper-links-*.json
+            ${{ runner.temp }}/paper-links-*.md
           if-no-files-found: error
           retention-days: 30
       - name: Summarize link integrity
@@ -117,12 +95,14 @@ jobs:
               esac
             fi
             echo
-            if [ -f "$RUNNER_TEMP/paper-link-report.md" ]; then
-              cat "$RUNNER_TEMP/paper-link-report.md"
-            else
-              printf '%s\n' '**Audit report: unavailable or incomplete.**' \
-                'Audit evidence unavailable. Inspect earlier steps and rerun.'
-            fi
+            for edition in author academic; do
+              echo "## ${edition^} edition"
+              if [ -f "$RUNNER_TEMP/paper-links-$edition.md" ]; then
+                cat "$RUNNER_TEMP/paper-links-$edition.md"
+              else
+                echo "Audit evidence unavailable. Inspect earlier steps and rerun."
+              fi
+            done
             if [ "$UPLOAD_OUTCOME" = success ] && [ -n "$ARTIFACT_URL" ]; then
               echo "[Download the JSON findings]($ARTIFACT_URL)"
             else

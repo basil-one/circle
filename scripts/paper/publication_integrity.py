@@ -11,13 +11,14 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+from scripts.common.paper_editions import published_pairs
 from scripts.paper.release import (
     ReleaseError,
     changelog_versions,
     git_tags,
     parse_version,
     release_section,
-    required_asset_names,
+    paper_assets,
     stable_tag_versions,
 )
 
@@ -169,9 +170,11 @@ def asset_metadata(release, tag):
     by_name = {asset["name"]: asset for asset in assets}
     if len(by_name) != len(assets):
         raise Mismatch(f"Release {tag} contains duplicate asset names.")
-    names = required_asset_names(tag)
+    names = {name for pair in published_pairs(tag).values() for name in pair}
     if missing := names - by_name.keys():
         raise Mismatch(f"Release {tag} is missing assets: {', '.join(sorted(missing))}.")
+    if extra := paper_assets(by_name) - names:
+        raise Mismatch(f"Release {tag} has unexpected PDFs: {', '.join(sorted(extra))}.")
     selected = {name: by_name[name] for name in sorted(names)}
     for name, asset in selected.items():
         size, state, digest = asset["size"], asset["state"], asset.get("digest")
@@ -183,12 +186,17 @@ def asset_metadata(release, tag):
             not isinstance(digest, str) or not re.fullmatch(r"sha256:[0-9a-f]{64}", digest)
         ):
             raise Unavailable(f"Invalid release digest for {name}.")
-    first, second = selected.values()
-    if first["size"] != second["size"] or (
-        first.get("digest") and second.get("digest") and first["digest"] != second["digest"]
-    ):
-        raise Mismatch(f"Release {tag} PDF asset metadata shows different bytes.")
+    verify_metadata_parity(tag, selected)
     return selected
+
+
+def verify_metadata_parity(tag, selected):
+    for edition, (stable, versioned) in published_pairs(tag).items():
+        first, second = selected[stable], selected[versioned]
+        if first["size"] != second["size"] or (
+            first.get("digest") and second.get("digest") and first["digest"] != second["digest"]
+        ):
+            raise Mismatch(f"Release {tag} {edition} edition asset metadata shows different bytes.")
 
 
 def public_pdf(url, name):
@@ -211,8 +219,7 @@ def validate_download(data, name, asset, directory):
         raise Mismatch(f"Downloaded {name} is not a readable PDF.")
 
 
-def verify_public_pdfs(tag, assets):
-    stable, versioned = "circle3-paper.pdf", f"circle3-paper-{tag}.pdf"
+def verify_public_pair(tag, assets, stable, versioned):
     downloads = {}
     failures, unavailable = [], []
     with tempfile.TemporaryDirectory() as temporary:
@@ -236,6 +243,30 @@ def verify_public_pdfs(tag, assets):
         raise Mismatch(f"Stable and versioned public PDFs for {tag} differ.")
 
 
+def verify_public_pdfs(tag, assets):
+    outcomes = []
+    failures, unavailable = [], []
+    for edition, (stable, versioned) in published_pairs(tag).items():
+        try:
+            verify_public_pair(tag, assets, stable, versioned)
+        except Mismatch as error:
+            outcomes.append(f"{edition} edition failed: {error}")
+            failures.append(edition)
+        except Unavailable as error:
+            outcomes.append(f"{edition} edition unavailable: {error}")
+            unavailable.append(edition)
+        else:
+            outcomes.append(f"{edition} edition verified")
+    detail = ". ".join(outcomes)
+    if failures:
+        raise Mismatch(detail)
+    if unavailable:
+        raise Unavailable(detail)
+    if len(outcomes) == 1:
+        detail += ". Academic edition pending first two-edition release"
+    return detail
+
+
 def verify_published(release, version, main, current):
     tag = f"v{version}"
     if type(release["draft"]) is not bool or type(release["prerelease"]) is not bool:
@@ -252,8 +283,8 @@ def verify_published(release, version, main, current):
         raise Unavailable(f"Malformed release notes for {tag}.")
     if changes not in release["body"]:
         raise Mismatch(f"Release notes for {tag} differ from CHANGELOG.md.")
-    verify_public_pdfs(tag, asset_metadata(release, tag))
-    return f"{tag} at {source}: release, changelog and readable public PDFs agree."
+    detail = verify_public_pdfs(tag, asset_metadata(release, tag))
+    return f"{tag} at {source}: release, changelog and readable public PDFs agree. {detail}."
 
 
 def pending_release(version, latest_tag, main, current):

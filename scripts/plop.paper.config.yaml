@@ -1,5 +1,5 @@
 output:
-  filename: circle3-paper.pdf
+  filename: circle3-paper-author.pdf
   directory: assets/pdfs
 
 metadata:

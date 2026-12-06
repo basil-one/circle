@@ -1,0 +1,92 @@
+"""Proceedings presentation for the shared Circle3 manuscript."""
+
+import hashlib
+import re
+import subprocess
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from urllib.request import urlopen
+
+
+SOURCE = "https://raw.githubusercontent.com/borisveytsman/acmart/b6cfd14d2cc3d56ef6758f432701c74445b45593"
+HILLSIDE = "https://drive.google.com/uc?export=download&id=1ls79MMzcZ3EULI17f96lzDiTT3WzuPjS"
+CLASS_SHA = "240f8f02aeda394e2912b75751d0cbb671f59159001fc09d6bef682093df4f1b"
+PATCH_SHA = "dbe00fd48f565e70978e3b0a6c16445d6d569daaf374b14cc8e4bb7b87bf86cd"
+
+
+def anchored_heading(markdown, anchor, shift=0):
+    markdown = re.sub(r"(?m)^#+(?= )", lambda match: "#" * (len(match[0]) + shift), markdown)
+    heading, rest = markdown.strip().split("\n", 1)
+    return f"{heading.strip()} {{#{anchor}}}\n{rest}"
+
+
+def section_markdown(section):
+    title = section["title"].removeprefix("Appendix: ")
+    parts = [f'# {title} {{#{section["anchor"]}}}']
+    for pattern in section["patterns"]:
+        parts.append(anchored_heading(pattern["body"], pattern["anchor"], 1))
+    if section["is_appendix"]:
+        parts.insert(0, r"\appendix")
+    return "\n\n".join(parts)
+
+
+def manuscript(sections, intro, discussion, conclusion, back):
+    main = [section_markdown(section) for section in sections if not section["is_appendix"]]
+    appendix = [section_markdown(section) for section in sections if section["is_appendix"]]
+    return "\n\n".join((intro, *main, discussion, conclusion, back, *appendix))
+
+
+def download(url, destination):
+    with urlopen(url, timeout=45) as response:
+        data = response.read(2_000_001)
+    if not 0 < len(data) <= 2_000_000:
+        raise ValueError(f"Unexpected template download size for {destination.name}")
+    destination.write_bytes(data)
+
+
+def verify_digest(path, expected):
+    if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
+        raise ValueError(f"Unexpected checksum for {path.name}")
+
+
+def prepare_template(work):
+    for name in ("acmart.dtx", "acmart.ins"):
+        download(f"{SOURCE}/{name}", work / name)
+    verify_digest(work / "acmart.dtx", "a9356da563514a1d48c15fe47d0e5022be2ed538a198a7c6c15d047e234ada4d")
+    verify_digest(work / "acmart.ins", "fa7daaa9375775ce699f33f909667bdb83c0408fd8d67606926df86c346c4044")
+    subprocess.run(["latex", "-interaction=batchmode", "-halt-on-error", "acmart.ins"],
+                   cwd=work, check=True, timeout=60)
+    verify_digest(work / "acmart.cls", CLASS_SHA)
+    patch = work / "HillsidePatch-doi.tex"
+    download(HILLSIDE, patch)
+    verify_digest(patch, PATCH_SHA)
+
+
+def build(markdown, variables, output):
+    template = Path(__file__).with_name("academic.tex").resolve()
+    with TemporaryDirectory(prefix="circle3-academic-") as directory:
+        work = Path(directory)
+        prepare_template(work)
+        args = ["pandoc", "-f", "markdown", "-t", "latex", "--number-sections",
+                "--template", str(template), "-o", "paper.tex"]
+        for name, value in variables.items():
+            args.extend(("-V", f"{name}={value}"))
+        subprocess.run(args, cwd=work, input=markdown, text=True, check=True, timeout=60)
+        for _ in range(2):
+            subprocess.run(["pdflatex", "-interaction=nonstopmode", "-halt-on-error", "paper.tex"],
+                           cwd=work, check=True, timeout=120)
+        pdf = work / "paper.pdf"
+        verify_format(pdf)
+        output.write_bytes(pdf.read_bytes())
+
+
+def verify_format(pdf):
+    info = subprocess.check_output(["pdfinfo", "-f", "1", "-l", "99999", pdf], text=True)
+    sizes = re.findall(r"^Page\s+\d+ size:\s+(\d+) x (\d+) pts", info, re.MULTILINE)
+    pages = int(re.search(r"^Pages:\s+(\d+)", info, re.MULTILINE)[1])
+    if len(sizes) != pages or not sizes or set(sizes) != {("612", "792")}:
+        raise ValueError("Academic PDF must use US Letter on every page")
+    fonts = subprocess.check_output(["pdffonts", pdf], text=True).splitlines()[2:]
+    if not fonts or any(row.split()[1:3] != ["Type", "1"] or row.split()[-5] != "yes"
+                        for row in fonts):
+        raise ValueError("Academic PDF must use embedded Type 1 fonts")
