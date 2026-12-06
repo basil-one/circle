@@ -4,20 +4,14 @@
 from __future__ import annotations
 
 import argparse
-import json
 import re
 import time
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urldefrag, urljoin, urlsplit
-from urllib.request import urlopen
 
 from scripts.common.link_safety import check_external, same_site
-from scripts.common.paper_editions import EDITIONS, LEGACY_LAST_TAG, filename
-
-RELEASES = "https://github.com/basil-one/circle/releases"
-EDITION_DOWNLOADS = {f"{RELEASES}/latest/download/{filename(edition)}" for edition in EDITIONS}
 
 LINK_ATTRIBUTES = ("href", "src", "poster", "data")
 
@@ -216,21 +210,6 @@ def _collect_external_sources(pages: list[Page], site_url: str) -> dict[str, set
     return external_sources
 
 
-def _first_edition_release_pending():
-    """Only the verified legacy latest tag can account for a transition 404."""
-    try:
-        with urlopen(
-            "https://api.github.com/repos/basil-one/circle/releases/latest", timeout=8
-        ) as response:
-            release = json.loads(response.read(1_000_000))
-        return release["tag_name"] == LEGACY_LAST_TAG and any(
-            asset["name"] == "circle3-paper.pdf" and asset["state"] == "uploaded"
-            for asset in release["assets"]
-        )
-    except (OSError, ValueError, KeyError, TypeError):
-        return False
-
-
 def _check_external_destinations(
     external_sources: dict[str, set[str]], check_externals: bool, external_delay: float
 ) -> dict[str, tuple[str, str]]:
@@ -240,16 +219,6 @@ def _check_external_destinations(
             if index:
                 time.sleep(external_delay)
             external_results[url] = check_external(url)
-    pending = [
-        url
-        for url in EDITION_DOWNLOADS
-        if url in external_results
-        and external_sources[url] == {"/paper/"}
-        and external_results[url][1].startswith("HTTP 404 ")
-    ]
-    if pending and _first_edition_release_pending():
-        for url in pending:
-            external_results[url] = ("uncertain", "awaiting first two-edition release (HTTP 404)")
     return external_results
 
 

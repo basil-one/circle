@@ -2,12 +2,13 @@
 
 import hashlib
 import re
+import shutil
 import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.request import urlopen
 
-SOURCE = "https://raw.githubusercontent.com/borisveytsman/acmart/b6cfd14d2cc3d56ef6758f432701c74445b45593"
+ACMART = Path(__file__).resolve().parent / "third_party" / "acmart"
 HILLSIDE = "https://drive.google.com/uc?export=download&id=1ls79MMzcZ3EULI17f96lzDiTT3WzuPjS"
 CLASS_SHA = "240f8f02aeda394e2912b75751d0cbb671f59159001fc09d6bef682093df4f1b"
 PATCH_SHA = "dbe00fd48f565e70978e3b0a6c16445d6d569daaf374b14cc8e4bb7b87bf86cd"
@@ -66,8 +67,9 @@ def verify_digest(path, expected):
 
 def prepare_template(work):
     for name, checksum in SOURCE_HASHES.items():
-        download(f"{SOURCE}/{name}", work / name)
-        verify_digest(work / name, checksum)
+        source = ACMART / name
+        verify_digest(source, checksum)
+        shutil.copyfile(source, work / name)
     subprocess.run(
         ["latex", "-interaction=batchmode", "-halt-on-error", "acmart.ins"],
         cwd=work,
@@ -76,7 +78,10 @@ def prepare_template(work):
     )
     verify_digest(work / "acmart.cls", CLASS_SHA)
     patch = work / "HillsidePatch-doi.tex"
-    download(HILLSIDE, patch)
+    try:
+        download(HILLSIDE, patch)
+    except OSError as error:
+        raise ValueError(f"Could not download the pinned Hillside DOI patch: {error}") from error
     verify_digest(patch, PATCH_SHA)
 
 
@@ -109,6 +114,7 @@ def build(markdown, variables, output):
             )
         pdf = work / "paper.pdf"
         verify_format(pdf)
+        verify_proceedings_metadata(pdf)
         output.write_bytes(pdf.read_bytes())
 
 
@@ -123,3 +129,23 @@ def verify_format(pdf):
         row.split()[1:3] != ["Type", "1"] or row.split()[-5] != "yes" for row in fonts
     ):
         raise ValueError("Academic PDF must use embedded Type 1 fonts")
+
+
+def verify_proceedings_metadata(pdf):
+    text = subprocess.check_output(["pdftotext", "-layout", pdf, "-"], text=True, timeout=60)
+    first_page = " ".join(text.split("\f", 1)[0].split())
+    expected = (
+        "Human-centered computing → Collaborative and social computing theory, concepts and paradigms",
+        "PLoP 2026",
+        "October 19–22, 2026",
+        "Ottawa, Ontario, Canada",
+        "The Hillside Group",
+        "© 2027 Copyright held by the owner/author(s).",
+        "Hillside ISBN 978-1-941652-24-4",
+        "https://doi.org/10.64346/PLoP2026p05",
+    )
+    missing = [item for item in expected if item not in first_page]
+    if missing:
+        raise ValueError(f"Missing Academic proceedings metadata: {', '.join(missing)}")
+    if re.search(r"ACM, New York, NY, USA|Publication date:|Vol\.\s*1,\s*No\.\s*1", text):
+        raise ValueError("Academic PDF contains generic ACM publisher or journal metadata")

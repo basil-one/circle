@@ -16,11 +16,14 @@ With Pandoc, TeX Live (including XeLaTeX, pdfLaTeX, Libertine, NewTX, Inconsolat
 Kastrup), Noto Sans/Serif, and Poppler already installed, run `bash scripts/build-paper-pdf.sh`.
 On macOS use Pandoc, MacTeX, Noto fonts, and Poppler.
 
-The Academic build retrieves the pinned acmart 2.22 sources (identical to the CTAN
-distribution) and the [Hillside DOI patch](https://drive.google.com/file/d/1ls79MMzcZ3EULI17f96lzDiTT3WzuPjS/view?usp=sharing).
-It verifies their hashes before running TeX. [SugarLoaf PLoP 2022](https://www.plopcon.org/pastplops/2022/index.php?nav=sl-ploppaperscfp)
-provides the single-column ACM precedent. The build validates US Letter and embedded Type 1
-fonts on the Academic output.
+The Academic build generates the class from the [vendored acmart 2.22 sources](paper/third_party/acmart/README.md)
+and verifies the source and class hashes. It downloads the organizer's
+[Hillside DOI patch](https://drive.google.com/file/d/1ls79MMzcZ3EULI17f96lzDiTT3WzuPjS/view?usp=sharing)
+and verifies its pinned SHA-256 before use. TODO: confirm permission to redistribute the
+Hillside patch before any future vendoring.
+[SugarLoaf PLoP 2022](https://www.plopcon.org/pastplops/2022/index.php?nav=sl-ploppaperscfp)
+provides the single-column ACM precedent. The build checks proceedings metadata,
+US Letter page size, and embedded Type 1 fonts.
 
 The two outputs are `assets/pdfs/circle3-paper-author.pdf` and
 `assets/pdfs/circle3-paper-academic.pdf`. To build just one locally, run
@@ -53,10 +56,10 @@ approved revision and publishes the four assets together.
 | Academic | `circle3-paper-academic.pdf` | `circle3-paper-academic-vX.Y.Z.pdf` | Proceedings rights retained |
 
 Stable and versioned files must be byte-identical within each edition. The stable
-GitHub Release URLs are used on `/paper/`. Until the first two-edition release is
-published, the page also provides the v0.3.4 illustrated download and the Site Link check
-reports an edition-specific 404 as pending only while v0.3.4 is still the latest release.
-After the first two-edition release, remove the transition note and v0.3.4 fallback.
+GitHub Release URLs are used on `/paper/`. Until the first two-edition release,
+the two URLs return 404 and Site Link Integrity reports the missing downloads
+as failures. The first release needs a human decision about that transition,
+including Release Publish's requirement for passing Quality Gate checks.
 When the proceedings are published, remove the Academic draft label and prepublication
 DOI advisory in the Paper Link auditor.
 

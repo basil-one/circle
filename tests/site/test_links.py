@@ -248,13 +248,12 @@ class CheckLinksTests(unittest.TestCase):
             report,
         )
 
-    def test_paper_download_404_is_advisory_only_during_legacy_transition(self):
+    def test_missing_paper_downloads_are_reported_as_failures(self):
         self.write(
             "paper/index.html",
             """
             <a href="https://github.com/basil-one/circle/releases/latest/download/circle3-paper-author.pdf">Author</a>
             <a href="https://github.com/basil-one/circle/releases/latest/download/circle3-paper-academic.pdf">Academic</a>
-            <a href="https://example.test/unrelated">Unrelated</a>
         """,
         )
         config = self.root / "_config.yml"
@@ -263,16 +262,10 @@ class CheckLinksTests(unittest.TestCase):
             "scripts.site.check_links.check_external",
             return_value=("likely broken", "HTTP 404 Not Found"),
         ):
-            for pending, counts in ((True, (0, 1, 2)), (False, (0, 3, 0))):
-                with (
-                    self.subTest(pending=pending),
-                    patch(
-                        "scripts.site.check_links._first_edition_release_pending",
-                        return_value=pending,
-                    ),
-                ):
-                    _, *outcomes = report_for_site(self.site, config, external_delay=0)
-                    self.assertEqual(tuple(outcomes), counts)
+            report, *outcomes = report_for_site(self.site, config, external_delay=0)
+        self.assertEqual(outcomes, [0, 2, 0])
+        self.assertIn("circle3-paper-author.pdf", report)
+        self.assertIn("circle3-paper-academic.pdf", report)
 
     def test_external_destinations_are_checked_in_order_with_delay(self):
         self.write(

@@ -17,10 +17,6 @@ def asset_pairs(tag):
 
 def published_pairs(tag):
     """The last single-edition release remains valid during the transition."""
-    if version_tuple(tag) <= version_tuple(LEGACY_LAST_TAG):
+    if tag == LEGACY_LAST_TAG:
         return {"author": ("circle3-paper.pdf", f"circle3-paper-{tag}.pdf")}
     return asset_pairs(tag)
-
-
-def version_tuple(tag):
-    return tuple(map(int, tag.removeprefix("v").split(".")))
