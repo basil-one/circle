@@ -36,7 +36,8 @@ jobs:
         run: bash scripts/build-paper-pdf.sh --install-deps
       - name: Audit fresh PDF links
         id: audit
-        run: "$RUNNER_TEMP/paper-links-venv/bin/python" -m scripts.paper.check_editions links "$RUNNER_TEMP"
+        run: |
+          "$RUNNER_TEMP/paper-links-venv/bin/python" -m scripts.paper.check_editions links "$RUNNER_TEMP"
       - name: Test PDF link auditor
         id: tests
         if: ${{ always() && steps.build.outcome == 'success' && steps.tools.outcome == 'success' }}

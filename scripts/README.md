@@ -31,6 +31,8 @@ directory as `plop.paper.config.EDITION.debug-intermediate.md`. To export Pastur
 
 ## Preview and verification
 
+See the [quality capability inventory](../.github/QUALITY.md#capabilities-in-operation).
+
 [Paper: Build Integrity](../.github/workflows/paper-build-integrity.yml) and
 [Paper: Preview](../.github/workflows/paper-preview.yml) upload both PDFs in the
 `circle3-paper-preview` artifact. Build Integrity runs in the Quality Gate and Quality Pulse.
