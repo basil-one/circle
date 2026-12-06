@@ -1,0 +1,34 @@
+% Front matter follows Hillside's acmlarge-sample.tex.
+% Keep the current kernel's begin-document hooks. The class replaces \document
+% with a pre-hook implementation that fails on current LaTeX.
+\let\CircleKernelDocument\document
+\documentclass[prodmode,hillsideplop]{acmlarge}
+\let\document\CircleKernelDocument
+\usepackage[unicode,hidelinks]{hyperref}
+
+\providecommand{\tightlist}{} % Use the class's list spacing.
+\input{glyphtounicode}
+\pdfgentounicode=1
+$font_maps$
+
+\acmYear{2027}
+\title{$title$}
+\author{$author$}
+\keywords{$keywords$}
+\hypersetup{pdftitle={$title$}, pdfauthor={$author$}, pdfkeywords={$keywords$}, pdflang={en}}
+\newcommand{\CircleConference}{PLoP 2026, October 19--22, 2026, Ottawa, Ontario, Canada}
+\hypersetup{pdfsubject={33rd Conference on Pattern Languages of Programs, People, and Practices (PLoP 2026)}}
+\copyr{\CircleConference. Copyright 2027 is held by the author.
+  Hillside ISBN \mbox{978-1-941652-24-4}.}
+
+\begin{abstract}
+$abstract$
+\end{abstract}
+
+\begin{document}
+\begin{bottomstuff}
+Author's email: \href{mailto:$email$}{$email$}.
+\end{bottomstuff}
+\maketitle
+$body$
+\end{document}
