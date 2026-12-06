@@ -7,11 +7,14 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.request import urlopen
 
-
 SOURCE = "https://raw.githubusercontent.com/borisveytsman/acmart/b6cfd14d2cc3d56ef6758f432701c74445b45593"
 HILLSIDE = "https://drive.google.com/uc?export=download&id=1ls79MMzcZ3EULI17f96lzDiTT3WzuPjS"
 CLASS_SHA = "240f8f02aeda394e2912b75751d0cbb671f59159001fc09d6bef682093df4f1b"
 PATCH_SHA = "dbe00fd48f565e70978e3b0a6c16445d6d569daaf374b14cc8e4bb7b87bf86cd"
+SOURCE_HASHES = {
+    "acmart.dtx": "a9356da563514a1d48c15fe47d0e5022be2ed538a198a7c6c15d047e234ada4d",
+    "acmart.ins": "fa7daaa9375775ce699f33f909667bdb83c0408fd8d67606926df86c346c4044",
+}
 
 
 def anchored_heading(markdown, anchor, shift=0):
@@ -28,8 +31,12 @@ def section_markdown(section):
     for pattern in section["patterns"]:
         body = anchored_heading(pattern["body"], pattern["anchor"], 1)
         if section["is_appendix"]:
-            body = re.sub(r"(?m)^(#### [1-9]\. )", lambda match:
-                          "\n\\Needspace{9\\baselineskip}\n\n" + match[0], body)
+            # Keep the Paradigm choice prompt with all three choices.
+            body = re.sub(
+                r"(?m)^(#### 2\. What paradigm )",
+                r"\n\\Needspace{7\\baselineskip}\n\n\1",
+                body,
+            )
         parts.append(body)
     if section["is_appendix"]:
         parts.insert(0, r"\appendix")
@@ -56,10 +63,9 @@ def verify_digest(path, expected):
 
 
 def prepare_template(work):
-    for name in ("acmart.dtx", "acmart.ins"):
+    for name, checksum in SOURCE_HASHES.items():
         download(f"{SOURCE}/{name}", work / name)
-    verify_digest(work / "acmart.dtx", "a9356da563514a1d48c15fe47d0e5022be2ed538a198a7c6c15d047e234ada4d")
-    verify_digest(work / "acmart.ins", "fa7daaa9375775ce699f33f909667bdb83c0408fd8d67606926df86c346c4044")
+        verify_digest(work / name, checksum)
     subprocess.run(["latex", "-interaction=batchmode", "-halt-on-error", "acmart.ins"],
                    cwd=work, check=True, timeout=60)
     verify_digest(work / "acmart.cls", CLASS_SHA)

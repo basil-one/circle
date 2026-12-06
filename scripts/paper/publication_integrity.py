@@ -16,9 +16,9 @@ from scripts.paper.release import (
     ReleaseError,
     changelog_versions,
     git_tags,
+    paper_assets,
     parse_version,
     release_section,
-    paper_assets,
     stable_tag_versions,
 )
 

@@ -10,11 +10,10 @@ import time
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from pathlib import Path
-from urllib.request import urlopen
 from urllib.parse import unquote, urldefrag, urljoin, urlsplit
+from urllib.request import urlopen
 
 from scripts.common.link_safety import check_external, same_site
-
 from scripts.common.paper_editions import EDITIONS, LEGACY_LAST_TAG, filename
 
 RELEASES = "https://github.com/basil-one/circle/releases"
