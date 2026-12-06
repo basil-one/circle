@@ -15,8 +15,10 @@ PATCH_SHA = "dbe00fd48f565e70978e3b0a6c16445d6d569daaf374b14cc8e4bb7b87bf86cd"
 
 
 def anchored_heading(markdown, anchor, shift=0):
+    if not markdown.strip():
+        return ""
     markdown = re.sub(r"(?m)^#+(?= )", lambda match: "#" * (len(match[0]) + shift), markdown)
-    heading, rest = markdown.strip().split("\n", 1)
+    heading, _, rest = markdown.strip().partition("\n")
     return f"{heading.strip()} {{#{anchor}}}\n{rest}"
 
 
@@ -24,7 +26,11 @@ def section_markdown(section):
     title = section["title"].removeprefix("Appendix: ")
     parts = [f'# {title} {{#{section["anchor"]}}}']
     for pattern in section["patterns"]:
-        parts.append(anchored_heading(pattern["body"], pattern["anchor"], 1))
+        body = anchored_heading(pattern["body"], pattern["anchor"], 1)
+        if section["is_appendix"]:
+            body = re.sub(r"(?m)^(#### [1-9]\. )", lambda match:
+                          "\n\\Needspace{9\\baselineskip}\n\n" + match[0], body)
+        parts.append(body)
     if section["is_appendix"]:
         parts.insert(0, r"\appendix")
     return "\n\n".join(parts)
@@ -33,7 +39,7 @@ def section_markdown(section):
 def manuscript(sections, intro, discussion, conclusion, back):
     main = [section_markdown(section) for section in sections if not section["is_appendix"]]
     appendix = [section_markdown(section) for section in sections if section["is_appendix"]]
-    return "\n\n".join((intro, *main, discussion, conclusion, back, *appendix))
+    return "\n\n".join(part for part in (intro, *main, discussion, conclusion, back, *appendix) if part)
 
 
 def download(url, destination):

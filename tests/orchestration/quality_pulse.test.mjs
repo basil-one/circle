@@ -399,3 +399,13 @@ test('paper findings are bounded and retain incomplete inspection alongside repo
   assert.match(pulse.markdown, /page 5 timed out/);
   assert.doesNotMatch(pulse.markdown, /page 4 blank/);
 });
+
+test('a passing paper report requires evidence for both editions', async () => {
+  const id = 'paper-content-integrity';
+  const pulse = await fixture({
+    needs: { [id]: job('success', 'success') },
+    artifacts: { 'paper-content-report': { status: 'passed', findings: [], editions: { author: 'passed' } } }
+  }).pulse();
+  assert.equal(result(pulse, id).state, 'unknown');
+  assert.match(result(pulse, id).detail, /edition results missing or inconsistent/);
+});
