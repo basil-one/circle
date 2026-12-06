@@ -244,13 +244,14 @@ class EditionPublicationTests(unittest.TestCase):
     def test_distinct_edition_pairs_are_verified_with_independent_results(self):
         tag = "v0.4.0"
         downloads = {
-            name: edition.encode()
-            for edition, pair in asset_pairs(tag).items() for name in pair
+            name: edition.encode() for edition, pair in asset_pairs(tag).items() for name in pair
         }
         release = {"assets": [asset(name, data) for name, data in downloads.items()]}
         selected = publication.asset_metadata(release, tag)
         with (
-            patch.object(publication, "public_pdf", side_effect=lambda _url, name: downloads[name]) as fetch,
+            patch.object(
+                publication, "public_pdf", side_effect=lambda _url, name: downloads[name]
+            ) as fetch,
             patch.object(publication.subprocess, "run") as inspector,
         ):
             inspector.return_value.returncode = 0
@@ -259,7 +260,9 @@ class EditionPublicationTests(unittest.TestCase):
             self.assertEqual(fetch.call_count, 4)
 
             downloads[asset_pairs(tag)["academic"][1]] = b"changed"
-            with self.assertRaisesRegex(publication.Mismatch, "author edition verified. academic edition failed"):
+            with self.assertRaisesRegex(
+                publication.Mismatch, "author edition verified. academic edition failed"
+            ):
                 publication.verify_public_pdfs(tag, selected)
 
     def test_unknown_or_legacy_pdf_names_are_rejected_in_new_releases(self):

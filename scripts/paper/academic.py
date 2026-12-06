@@ -27,7 +27,7 @@ def anchored_heading(markdown, anchor, shift=0):
 
 def section_markdown(section):
     title = section["title"].removeprefix("Appendix: ")
-    parts = [f'# {title} {{#{section["anchor"]}}}']
+    parts = [f"# {title} {{#{section['anchor']}}}"]
     for pattern in section["patterns"]:
         body = anchored_heading(pattern["body"], pattern["anchor"], 1)
         if section["is_appendix"]:
@@ -46,7 +46,9 @@ def section_markdown(section):
 def manuscript(sections, intro, discussion, conclusion, back):
     main = [section_markdown(section) for section in sections if not section["is_appendix"]]
     appendix = [section_markdown(section) for section in sections if section["is_appendix"]]
-    return "\n\n".join(part for part in (intro, *main, discussion, conclusion, back, *appendix) if part)
+    return "\n\n".join(
+        part for part in (intro, *main, discussion, conclusion, back, *appendix) if part
+    )
 
 
 def download(url, destination):
@@ -66,8 +68,12 @@ def prepare_template(work):
     for name, checksum in SOURCE_HASHES.items():
         download(f"{SOURCE}/{name}", work / name)
         verify_digest(work / name, checksum)
-    subprocess.run(["latex", "-interaction=batchmode", "-halt-on-error", "acmart.ins"],
-                   cwd=work, check=True, timeout=60)
+    subprocess.run(
+        ["latex", "-interaction=batchmode", "-halt-on-error", "acmart.ins"],
+        cwd=work,
+        check=True,
+        timeout=60,
+    )
     verify_digest(work / "acmart.cls", CLASS_SHA)
     patch = work / "HillsidePatch-doi.tex"
     download(HILLSIDE, patch)
@@ -79,14 +85,28 @@ def build(markdown, variables, output):
     with TemporaryDirectory(prefix="circle3-academic-") as directory:
         work = Path(directory)
         prepare_template(work)
-        args = ["pandoc", "-f", "markdown", "-t", "latex", "--number-sections",
-                "--template", str(template), "-o", "paper.tex"]
+        args = [
+            "pandoc",
+            "-f",
+            "markdown",
+            "-t",
+            "latex",
+            "--number-sections",
+            "--template",
+            str(template),
+            "-o",
+            "paper.tex",
+        ]
         for name, value in variables.items():
             args.extend(("-V", f"{name}={value}"))
         subprocess.run(args, cwd=work, input=markdown, text=True, check=True, timeout=60)
         for _ in range(2):
-            subprocess.run(["pdflatex", "-interaction=nonstopmode", "-halt-on-error", "paper.tex"],
-                           cwd=work, check=True, timeout=120)
+            subprocess.run(
+                ["pdflatex", "-interaction=nonstopmode", "-halt-on-error", "paper.tex"],
+                cwd=work,
+                check=True,
+                timeout=120,
+            )
         pdf = work / "paper.pdf"
         verify_format(pdf)
         output.write_bytes(pdf.read_bytes())
@@ -99,6 +119,7 @@ def verify_format(pdf):
     if len(sizes) != pages or not sizes or set(sizes) != {("612", "792")}:
         raise ValueError("Academic PDF must use US Letter on every page")
     fonts = subprocess.check_output(["pdffonts", pdf], text=True).splitlines()[2:]
-    if not fonts or any(row.split()[1:3] != ["Type", "1"] or row.split()[-5] != "yes"
-                        for row in fonts):
+    if not fonts or any(
+        row.split()[1:3] != ["Type", "1"] or row.split()[-5] != "yes" for row in fonts
+    ):
         raise ValueError("Academic PDF must use embedded Type 1 fonts")

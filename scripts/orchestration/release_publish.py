@@ -399,7 +399,13 @@ class Publisher:
                 env.pop("GH_TOKEN", None)
                 env.pop("GITHUB_TOKEN", None)
                 print(f"Building Circle3 paper from {source}.", flush=True)
-                subprocess.run(["bash", BUILDER, "--install-deps"], cwd=checkout, env=env, check=True, timeout=3600)
+                subprocess.run(
+                    ["bash", BUILDER, "--install-deps"],
+                    cwd=checkout,
+                    env=env,
+                    check=True,
+                    timeout=3600,
+                )
                 # The build can take time. Refresh the Gate evidence before any release writes.
                 current = self.pr(pr["number"])
                 head = pr["head"]["sha"]
@@ -409,7 +415,9 @@ class Publisher:
                 ) != (head, source):
                     raise PublishError("The checked PR changed during the build.")
                 verify_checks(check_pages(head), head)
-                self.finalize(source, tagged, self.unpublished_release(tagged), checkout / PDF_DIRECTORY)
+                self.finalize(
+                    source, tagged, self.unpublished_release(tagged), checkout / PDF_DIRECTORY
+                )
             finally:
                 git("worktree", "remove", "--force", str(checkout))
 
@@ -422,7 +430,9 @@ class Publisher:
         if not tagged:
             git(*BOT, "tag", "-a", self.tag, source, "-m", f"Release {self.tag}")
             git("push", "origin", f"refs/tags/{self.tag}")
-        publish_release(self.tag, render_release_notes(self.version, approved), release, pdf_directory)
+        publish_release(
+            self.tag, render_release_notes(self.version, approved), release, pdf_directory
+        )
         print(
             f"Published {self.tag} at {source}: https://github.com/{REPOSITORY}/releases/tag/{self.tag}"
         )

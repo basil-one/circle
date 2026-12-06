@@ -192,7 +192,9 @@ class GitPublicationTests(unittest.TestCase):
         builder = Path(release.BUILDER)
         builder.parent.mkdir()
         builder.write_text(
-            "set -e\nmkdir -p assets/pdfs\ngit rev-parse HEAD > " + str(release.PDF_DIRECTORY / filename("author")) + "\n"
+            "set -e\nmkdir -p assets/pdfs\ngit rev-parse HEAD > "
+            + str(release.PDF_DIRECTORY / filename("author"))
+            + "\n"
         )
         release.git("add", release.BUILDER)
         self.base = self.commit_changelog(BASE_CHANGELOG)
