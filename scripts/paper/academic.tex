@@ -4,7 +4,10 @@
 \usepackage{needspace}
 \providecommand{\tightlist}{}
 
-% Keep the native single-column layout and use proceedings metadata.
+% acmConference supplies proceedings metadata, but acmlarge still selects
+% journal running furniture. nonacm hides the patched rights and ISBN/DOI
+% block. Select the conference furniture and replace the hard-coded publisher
+% while keeping the native single-column layout and bibliography block.
 \settopmatter{printacmref=true,printfolios=true}
 \makeatletter
 \@ACM@journal@bibstrip@or@togfalse
@@ -15,7 +18,7 @@
 \author{$author$}
 \email{$email$}
 \keywords{$keywords$}
-\ccsdesc[500]{Applied computing~Enterprise computing}
+\ccsdesc[500]{Human-centered computing~Collaborative and social computing theory, concepts and paradigms}
 \copyrightyear{2027}
 \acmYear{2027}
 \setcopyright{rightsretained}

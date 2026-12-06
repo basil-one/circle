@@ -13,14 +13,14 @@ from scripts.paper import publication_integrity as publication
 MAIN = "a" * 40
 PUBLISHED = "b" * 40
 PENDING = "c" * 40
-TAG = "v0.3.0"
-NEXT_TAG = "v0.3.1"
+TAG = "v0.3.4"
+NEXT_TAG = "v0.3.5"
 STABLE = "circle3-paper.pdf"
-VERSIONED = "circle3-paper-v0.3.0.pdf"
+VERSIONED = "circle3-paper-v0.3.4.pdf"
 PDF = b"fixture PDF bytes"
-CHANGELOG = "## [Unreleased]\n\n## [0.3.0] - 2026-11-27\n\n- Published change.\n"
+CHANGELOG = "## [Unreleased]\n\n## [0.3.4] - 2026-11-27\n\n- Published change.\n"
 PROMOTED = CHANGELOG.replace(
-    "## [0.3.0]", "## [0.3.1] - 2026-11-28\n\n- Next change.\n\n## [0.3.0]"
+    "## [0.3.4]", "## [0.3.5] - 2026-11-28\n\n- Next change.\n\n## [0.3.4]"
 )
 
 

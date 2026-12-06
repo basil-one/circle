@@ -1,0 +1,3 @@
+# Preserve upstream bytes and whitespace in the pinned ACM sources and license.
+scripts/paper/third_party/acmart/acmart.* -text whitespace=-blank-at-eol,-blank-at-eof
+LICENSES/LPPL-1.3c.txt -text whitespace=-blank-at-eof
