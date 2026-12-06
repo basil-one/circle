@@ -16,7 +16,7 @@ Original site code, templates, styles, scripts, and build tooling are licensed u
 
 The Academic paper build vendors ACM's acmart 2.22 source files, copyright 2016–2026
 Association for Computing Machinery. They are governed by the LaTeX Project Public
-License 1.3 or later. [License text]({{ site.repository_url }}/blob/main/LICENSES/LPPL-1.3c.txt) · [Upstream provenance]({{ site.repository_url }}/blob/main/scripts/paper/third_party/acmart/README.md)
+License 1.3 or later. [License text](https://www.latex-project.org/lppl/lppl-1-3c/) · [Upstream package](https://ctan.org/pkg/acmart)
 
 ## Published practice materials
 
