@@ -1690,7 +1690,9 @@ class CirclePDFBuilder:
 
         framing = self.config["framing"]
         metadata = self.config["metadata"]
-        abstract = self._get_markdown_content(framing, inline_key="abstract", file_key="abstract_file")
+        abstract = self._get_markdown_content(
+            framing, inline_key="abstract", file_key="abstract_file"
+        )
         variables = {
             "title": self._escape_latex_text(metadata["title"]),
             "author": self._escape_latex_text(metadata["author"]),
@@ -1830,7 +1832,8 @@ class CirclePDFBuilder:
 
         # Save intermediate markdown for inspection (to /tmp)
         debug_md_path = (
-            Path(tempfile.gettempdir()) / f"{self.config_path.stem}.{self.edition}.debug-intermediate.md"
+            Path(tempfile.gettempdir())
+            / f"{self.config_path.stem}.{self.edition}.debug-intermediate.md"
         )
         try:
             with open(debug_md_path, "w", encoding="utf-8") as f:
@@ -1881,7 +1884,9 @@ def main() -> None:
     parser.add_argument("config", type=Path)
     parser.add_argument("--edition", choices=("author", "academic"), default="author")
     args = parser.parse_args()
-    builder = CirclePDFBuilder(str(args.config.resolve()), str(workspace_root), edition=args.edition)
+    builder = CirclePDFBuilder(
+        str(args.config.resolve()), str(workspace_root), edition=args.edition
+    )
     success = builder.build()
 
     raise SystemExit(0 if success else 1)

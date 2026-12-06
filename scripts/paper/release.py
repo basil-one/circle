@@ -285,7 +285,6 @@ def draft_needs_build(tag, release):
     )
 
 
-
 def verify_asset(name, metadata, path):
     asset_id, size = metadata["id"], metadata["size"]
     if (
@@ -369,11 +368,14 @@ def fill_draft(tag, notes, release, directory, pdf_directory):
         name: release["assets"][name]
         for name in sorted(required_asset_names(tag) & release["assets"].keys())
     }
-    digests = {name: verify_asset(name, asset, directory / name)
-               for name, asset in verified.items()}
+    digests = {
+        name: verify_asset(name, asset, directory / name) for name, asset in verified.items()
+    }
     for edition, names in pairs.items():
         if len({digests[name] for name in names if name in digests}) > 1:
-            raise ReleaseError(f"Draft release {tag} contains different PDFs for the {edition} edition.")
+            raise ReleaseError(
+                f"Draft release {tag} contains different PDFs for the {edition} edition."
+            )
     for names in pairs.values():
         source = pdf_directory / names[0] if pdf_directory else None
         fill_edition(tag, notes, release["id"], names, directory, source, verified)

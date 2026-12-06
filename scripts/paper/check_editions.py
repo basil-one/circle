@@ -10,8 +10,12 @@ from pathlib import Path
 from scripts.common.paper_editions import EDITIONS, filename
 
 STATUS = {0: "passed", 1: "failed", 2: "incomplete", 3: "advisory"}
-OUTPUTS = {"passed": "success", "failed": "failure", "incomplete": "incomplete",
-           "advisory": "advisory"}
+OUTPUTS = {
+    "passed": "success",
+    "failed": "failure",
+    "incomplete": "incomplete",
+    "advisory": "advisory",
+}
 
 
 def check_edition(capability, edition, directory):
@@ -39,8 +43,10 @@ def read_report(path, expected):
             raise ValueError("report disagrees with exit code")
         return report
     except (OSError, ValueError, KeyError, TypeError) as error:
-        return {"status": "failed" if expected == "failed" else "incomplete",
-                "findings": [f"Evidence unavailable ({error}). See the edition logs."]}
+        return {
+            "status": "failed" if expected == "failed" else "incomplete",
+            "findings": [f"Evidence unavailable ({error}). See the edition logs."],
+        }
 
 
 def main():
@@ -51,8 +57,11 @@ def main():
     kind = "link" if args.capability == "links" else args.capability
     directory = args.directory
     results = {edition: check_edition(args.capability, edition, directory) for edition in EDITIONS}
-    outcome = next(status for status in ("failed", "incomplete", "advisory", "passed")
-                   if status == "passed" or any(report["status"] == status for report in results.values()))
+    outcome = next(
+        status
+        for status in ("failed", "incomplete", "advisory", "passed")
+        if status == "passed" or any(report["status"] == status for report in results.values())
+    )
     findings = [
         f"{edition}: {finding}"[:2000]
         for edition, report in results.items()

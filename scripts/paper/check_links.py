@@ -254,7 +254,9 @@ class PDFLinkInspection:
         self.anchors = anchors
         self.internal_count, self.page_links = 0, []
         toc_pages = [
-            i for i, page in enumerate(self.reader.pages) if toc_label and toc_label in page.extract_text()
+            i
+            for i, page in enumerate(self.reader.pages)
+            if toc_label and toc_label in page.extract_text()
         ]
         if toc_label and len(toc_pages) != 1:
             self.issues.append(
@@ -451,7 +453,9 @@ def check_destinations(sources, check_network, checker, edition):
     return results
 
 
-def audit(path: Path, config: Path, check_network=True, checker=bounded_external, *, edition="author"):
+def audit(
+    path: Path, config: Path, check_network=True, checker=bounded_external, *, edition="author"
+):
     label, toc, routes, site_url, source_links, anchors, normalize_route = paper_expectations(
         config
     )
@@ -539,7 +543,9 @@ def main():
     parser.add_argument("--edition", choices=("author", "academic"), default="author")
     args = parser.parse_args()
     try:
-        report, state, findings = audit(args.pdf, args.config, not args.skip_external, edition=args.edition)
+        report, state, findings = audit(
+            args.pdf, args.config, not args.skip_external, edition=args.edition
+        )
     except Exception as error:
         findings = [f"Audit unavailable: {error}; inspect the job and rerun."]
         report, state = (

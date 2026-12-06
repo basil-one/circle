@@ -219,7 +219,9 @@ def _collect_external_sources(pages: list[Page], site_url: str) -> dict[str, set
 def _first_edition_release_pending():
     """Only the verified legacy latest tag can account for a transition 404."""
     try:
-        with urlopen("https://api.github.com/repos/basil-one/circle/releases/latest", timeout=8) as response:
+        with urlopen(
+            "https://api.github.com/repos/basil-one/circle/releases/latest", timeout=8
+        ) as response:
             release = json.loads(response.read(1_000_000))
         return release["tag_name"] == LEGACY_LAST_TAG and any(
             asset["name"] == "circle3-paper.pdf" and asset["state"] == "uploaded"
@@ -239,8 +241,10 @@ def _check_external_destinations(
                 time.sleep(external_delay)
             external_results[url] = check_external(url)
     pending = [
-        url for url in EDITION_DOWNLOADS
-        if url in external_results and external_sources[url] == {"/paper/"}
+        url
+        for url in EDITION_DOWNLOADS
+        if url in external_results
+        and external_sources[url] == {"/paper/"}
         and external_results[url][1].startswith("HTTP 404 ")
     ]
     if pending and _first_edition_release_pending():

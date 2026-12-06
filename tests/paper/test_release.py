@@ -233,10 +233,14 @@ class AssetPublicationTests(unittest.TestCase):
                 (pdfs / ACADEMIC).write_bytes(ACADEMIC_BYTES)
                 self.assertEqual(self.publish(fixture, pdfs), 4)
                 self.assertEqual(fixture.operations[-1], ("publish", TAG))
-                self.assertEqual(set(release.required_asset_names(TAG)), {STABLE, VERSIONED,
-                                                                          ACADEMIC, ACADEMIC_VERSIONED})
-                self.assertEqual(list(fixture.contents.values()), [PDF_BYTES, PDF_BYTES,
-                                                                   ACADEMIC_BYTES, ACADEMIC_BYTES])
+                self.assertEqual(
+                    set(release.required_asset_names(TAG)),
+                    {STABLE, VERSIONED, ACADEMIC, ACADEMIC_VERSIONED},
+                )
+                self.assertEqual(
+                    list(fixture.contents.values()),
+                    [PDF_BYTES, PDF_BYTES, ACADEMIC_BYTES, ACADEMIC_BYTES],
+                )
 
     def test_one_asset_per_edition_supplies_missing_names_without_a_new_build(self):
         for survivor, missing in ((STABLE, VERSIONED), (VERSIONED, STABLE)):
@@ -246,16 +250,26 @@ class AssetPublicationTests(unittest.TestCase):
                 uploads = [name for action, name in fixture.operations if action == "upload"]
                 self.assertEqual(uploads, [missing, ACADEMIC_VERSIONED])
                 self.assertEqual(fixture.operations[-1], ("publish", TAG))
-                self.assertEqual(list(fixture.contents.values()), [PDF_BYTES, ACADEMIC_BYTES,
-                                                                   PDF_BYTES, ACADEMIC_BYTES])
+                self.assertEqual(
+                    list(fixture.contents.values()),
+                    [PDF_BYTES, ACADEMIC_BYTES, PDF_BYTES, ACADEMIC_BYTES],
+                )
 
     def test_complete_draft_downloads_each_asset_once_and_finishes_without_upload(self):
-        fixture = DraftFixture({STABLE: PDF_BYTES, VERSIONED: PDF_BYTES,
-                                ACADEMIC: ACADEMIC_BYTES, ACADEMIC_VERSIONED: ACADEMIC_BYTES})
+        fixture = DraftFixture(
+            {
+                STABLE: PDF_BYTES,
+                VERSIONED: PDF_BYTES,
+                ACADEMIC: ACADEMIC_BYTES,
+                ACADEMIC_VERSIONED: ACADEMIC_BYTES,
+            }
+        )
         self.assertEqual(self.publish(fixture), 4)
         self.assertEqual(fixture.operations[-1], ("publish", TAG))
-        self.assertEqual(set(fixture.operations[:-1]),
-                         {("download", name) for name in release.required_asset_names(TAG)})
+        self.assertEqual(
+            set(fixture.operations[:-1]),
+            {("download", name) for name in release.required_asset_names(TAG)},
+        )
 
     def test_missing_edition_uses_build_only_for_that_edition(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -264,8 +278,9 @@ class AssetPublicationTests(unittest.TestCase):
             (pdfs / ACADEMIC).write_bytes(ACADEMIC_BYTES)
             fixture = DraftFixture({STABLE: PDF_BYTES})
             self.publish(fixture, pdfs)
-        self.assertEqual(list(fixture.contents.values()), [PDF_BYTES, PDF_BYTES,
-                                                           ACADEMIC_BYTES, ACADEMIC_BYTES])
+        self.assertEqual(
+            list(fixture.contents.values()), [PDF_BYTES, PDF_BYTES, ACADEMIC_BYTES, ACADEMIC_BYTES]
+        )
 
     def test_conflicting_draft_evidence_stops_before_writes(self):
         for defect in ("notes", "digest", "size", "upload state", "parity"):

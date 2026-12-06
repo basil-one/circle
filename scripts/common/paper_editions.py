@@ -11,8 +11,7 @@ def filename(edition):
 def asset_pairs(tag):
     """Names for a new, two-edition release."""
     return {
-        edition: (filename(edition), f"circle3-paper-{edition}-{tag}.pdf")
-        for edition in EDITIONS
+        edition: (filename(edition), f"circle3-paper-{edition}-{tag}.pdf") for edition in EDITIONS
     }
 
 
@@ -21,7 +20,6 @@ def published_pairs(tag):
     if version_tuple(tag) <= version_tuple(LEGACY_LAST_TAG):
         return {"author": ("circle3-paper.pdf", f"circle3-paper-{tag}.pdf")}
     return asset_pairs(tag)
-
 
 
 def version_tuple(tag):

@@ -165,7 +165,9 @@ class ActualPaperTests(unittest.TestCase):
         }
 
     def test_actual_pdf_passes_and_missing_body_page_fails(self):
-        self.assertEqual(content.check_content(self.builder, self.text, self.destinations, **self.options), [])
+        self.assertEqual(
+            content.check_content(self.builder, self.text, self.destinations, **self.options), []
+        )
         blocks, _, _ = content.plan(self.builder)
         pattern = next(block for block in blocks if block[0].startswith("_moves/"))
         start = self.destinations[pattern[1]]
@@ -174,7 +176,9 @@ class ActualPaperTests(unittest.TestCase):
         pages = self.text.split("\f")
         for index in range(start, end - 1):
             pages[index] = ""
-        errors = content.check_content(self.builder, "\f".join(pages), self.destinations, **self.options)
+        errors = content.check_content(
+            self.builder, "\f".join(pages), self.destinations, **self.options
+        )
         self.assertTrue(any(pattern[0] in error and "fragment" in error for error in errors))
 
     def test_actual_pdf_missing_citation_marker_fails(self):
