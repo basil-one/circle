@@ -6,6 +6,7 @@ import shutil
 import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from textwrap import indent
 from urllib.request import urlopen
 
 ACMART = Path(__file__).resolve().parent / "third_party" / "acmart"
@@ -26,32 +27,22 @@ def anchored_heading(markdown, anchor, shift=0):
     return f"{heading.strip()} {{#{anchor}}}\n{rest}"
 
 
-def space_lens(body):
-    """Keep exercise groups readable while leaving ACM heading and list styles in place."""
-    label_line = re.compile(r"^\*\*[^*\n]+\*\*$", re.MULTILINE)
+def lens_markdown(body):
+    """Translate standalone exercise labels into Pandoc definition lists."""
+    labels = re.compile(r"(?m)^\*\*([^*\n]+)\*\*\n\n(?=\S)(?!\*\*[^*\n]+\*\*$)")
     parts = []
     for block in re.split(r"(?m)(?=^#{2,4} )", body):
         if block.startswith("## "):
+            # Keep the lens title, subtitle, and opening lines on the same page.
             parts.append(r"\Needspace{8\baselineskip}")
-        elif block.startswith("### Reflection"):
+        elif re.match(r"#### \d+\. ", block) and re.search(r"(?m)^(?:[-+*] |\*\*)", block):
+            # Keep a numbered prompt with its opening options at page boundaries.
             parts.append(r"\Needspace{9\baselineskip}")
-        elif block.startswith("### "):
-            parts.append(r"\Needspace{4\baselineskip}")
-        numbered_prompt = re.match(r"#### \d+\. ", block)
-        if numbered_prompt:
-            # Leave room for the question and its short choice or response group.
-            parts.append(r"\Needspace{9\baselineskip}\smallskip")
-        heading, _, content = block.partition("\n\n")
-        if heading.startswith("#### ") and label_line.match(content):
-            if not numbered_prompt:
-                parts.append(r"\Needspace{7\baselineskip}")
-            # Finish the native run-in heading before starting a distinct label.
-            block = "\n\n".join((heading, r"\leavevmode\par\nobreak", content))
-        block = label_line.sub(
-            lambda label: r"\Needspace{5\baselineskip}\smallskip\noindent" + "\n" + label[0],
-            block,
-        )
-        parts.append(block.strip())
+        opening, *entries = labels.split(block)
+        parts.append(opening.strip())
+        for term, definition in zip(entries[::2], entries[1::2], strict=True):
+            content = indent(definition.rstrip(), "    ")
+            parts.append(f"{term}\n\n:   {content[4:]}")
     return "\n\n".join(part for part in parts if part)
 
 
@@ -61,7 +52,7 @@ def section_markdown(section):
     for pattern in section["patterns"]:
         body = anchored_heading(pattern["body"], pattern["anchor"], 1)
         if section["is_appendix"]:
-            body = space_lens(body)
+            body = lens_markdown(body)
         parts.append(body)
     if section["is_appendix"]:
         parts.insert(0, r"\appendix")

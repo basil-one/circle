@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from scripts.paper import check_content as content
+from scripts.paper.academic import lens_markdown
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -146,6 +147,21 @@ class PaperContentTests(unittest.TestCase):
         blocks, sections, _ = content.plan(self.builder)
         pattern = sections[0]["patterns"][0]
         self.assertIn(pattern["anchor"], [block[1] for block in blocks])
+
+    def test_lens_labels_keep_their_paragraphs_and_nested_options(self):
+        markdown = (
+            "#### Three paradigms\n\n"
+            "**Survival**\n\nProtection.\n\nPossible responses:\n\n- Protect what is.\n\n"
+            "**Neutrality**\n\nOpenness.\n\n"
+            "#### Another prompt\n\nA separate paragraph."
+        )
+        self.assertEqual(
+            lens_markdown(markdown),
+            "#### Three paradigms\n\n"
+            "Survival\n\n:   Protection.\n\n    Possible responses:\n\n    - Protect what is.\n\n"
+            "Neutrality\n\n:   Openness.\n\n"
+            "#### Another prompt\n\nA separate paragraph.",
+        )
 
 
 @unittest.skipUnless(os.environ.get("PAPER_PDF_PATH"), "requires same-cycle generated PDF")
