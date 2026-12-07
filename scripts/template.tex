@@ -8,6 +8,7 @@
 \usepackage{setspace}
 \usepackage{enumitem}
 \usepackage{titlesec}
+\usepackage{needspace}
 \usepackage{parskip}
 \usepackage{tikz}
 \usepackage{xparse}
@@ -51,6 +52,10 @@
 \titlespacing*{\section}{0pt}{22pt}{10pt}
 \titlespacing*{\subsection}{0pt}{16pt}{8pt}
 \titlespacing*{\subsubsection}{0pt}{12pt}{4pt}
+% Reserve room for each display heading, its spacing, and the opening lines.
+\AddToHook{cmd/section/before}{\Needspace{6\baselineskip}}
+\AddToHook{cmd/subsection/before}{\Needspace{7.5\baselineskip}}
+\AddToHook{cmd/subsubsection/before}{\Needspace{4\baselineskip}}
 \setlist[itemize]{topsep=0em, itemsep=0.05em, parsep=0pt, partopsep=0pt, leftmargin=20pt}
 \setlist[itemize,2]{topsep=0em, itemsep=0.04em, parsep=0pt, partopsep=0pt, leftmargin=24pt, label=\(\circ\)}
 \setlist[enumerate]{topsep=0em, itemsep=0.05em, parsep=0pt, partopsep=0pt, leftmargin=20pt}
