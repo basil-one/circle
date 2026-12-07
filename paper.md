@@ -14,5 +14,4 @@ The Circle3™ paper explores three guiding moves—Establish the Circle, Integr
 
 ## Download
 
-- [Author edition — illustrated]({{ site.paper_author_pdf_url }}){: download="" data-ga-event="download" data-ga-label="circle3-paper-author.pdf" }
-- [Academic edition — proceedings format]({{ site.paper_academic_pdf_url }}){: download="" data-ga-event="download" data-ga-label="circle3-paper-academic.pdf" } (draft until proceedings publication)
+👉 [Download the Circle3 paper (PDF)]({{ site.paper_pdf_url }}){: download="" data-ga-event="download" data-ga-label="circle3-paper.pdf" }

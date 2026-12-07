@@ -55,13 +55,25 @@ approved revision and publishes the four assets together.
 | Author | `circle3-paper-author.pdf` | `circle3-paper-author-vX.Y.Z.pdf` | CC BY-SA 4.0 for original content |
 | Academic | `circle3-paper-academic.pdf` | `circle3-paper-academic-vX.Y.Z.pdf` | Proceedings rights retained |
 
-Stable and versioned files must be byte-identical within each edition. The stable
-GitHub Release URLs are used on `/paper/`. Until the first two-edition release,
-the two URLs return 404 and Site Link Integrity reports the missing downloads
-as failures. The first release needs a human decision about that transition,
-including Release Publish's requirement for passing Quality Gate checks.
-When the proceedings are published, remove the Academic draft label and prepublication
+Stable and versioned files must be byte-identical within each edition.
+
+### First two-edition release and Paper page cutover
+
+The single `/paper/` download targets the published v0.3.4 PDF by tag so it remains
+available after the first two-edition release becomes latest. Before authorizing
+that release, verify that the live Paper page uses the pinned link. Release
+Publish can then run through its normal Quality Gate on the changelog-only PR.
+
+After the first authorized two-edition release is public, use a website PR to
+replace the single download with the stable GitHub Release URLs listed above.
+Use **Author edition — illustrated** and **Academic edition — proceedings format**
+as the link labels. Indicate the Academic edition is a draft until proceedings
+publication. Verify both destinations with Site Link Integrity and verify the
+rendered links with Site Rendering Integrity before closing Issue #85.
+When the proceedings are published, remove the draft label and the prepublication
 DOI advisory in the Paper Link auditor.
+
+### Recover an interrupted release
 
 Rerun Release Publish with the same version to resume an interrupted draft. For each
 edition, if either verified asset survives, use those exact bytes to complete the pair.

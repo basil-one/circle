@@ -26,18 +26,35 @@ def anchored_heading(markdown, anchor, shift=0):
     return f"{heading.strip()} {{#{anchor}}}\n{rest}"
 
 
+def space_lens(body):
+    """Keep exercise groups readable while leaving ACM heading and list styles in place."""
+    parts = []
+    for block in re.split(r"(?m)(?=^#{2,4} )", body):
+        if block.startswith("## "):
+            parts.append(r"\Needspace{8\baselineskip}")
+        elif block.startswith("### Reflection"):
+            parts.append(r"\Needspace{9\baselineskip}")
+        elif block.startswith("### "):
+            parts.append(r"\Needspace{4\baselineskip}")
+        if re.match(r"#### \d+\. ", block):
+            # Leave room for the question and its short choice or response group.
+            parts.append(r"\Needspace{9\baselineskip}\smallskip")
+        block = re.sub(
+            r"(?m)^\*\*[^*\n]+\*\*$",
+            lambda label: r"\Needspace{5\baselineskip}\smallskip\noindent" + "\n" + label[0],
+            block,
+        )
+        parts.append(block.strip())
+    return "\n\n".join(part for part in parts if part)
+
+
 def section_markdown(section):
     title = section["title"].removeprefix("Appendix: ")
     parts = [f"# {title} {{#{section['anchor']}}}"]
     for pattern in section["patterns"]:
         body = anchored_heading(pattern["body"], pattern["anchor"], 1)
         if section["is_appendix"]:
-            # Keep the Paradigm choice prompt with all three choices.
-            body = re.sub(
-                r"(?m)^(#### 2\. What paradigm )",
-                r"\n\\Needspace{7\\baselineskip}\n\n\1",
-                body,
-            )
+            body = space_lens(body)
         parts.append(body)
     if section["is_appendix"]:
         parts.insert(0, r"\appendix")
@@ -136,9 +153,8 @@ def verify_proceedings_metadata(pdf):
     first_page = " ".join(text.split("\f", 1)[0].split())
     expected = (
         "Human-centered computing → Collaborative and social computing theory, concepts and paradigms",
-        "PLoP 2026",
-        "October 19–22, 2026",
-        "Ottawa, Ontario, Canada",
+        "PLoP 2026, October 19–22, 2026, Strathmere Country Retreat, Ottawa, Ontario, Canada",
+        ". 2027. Circle3",
         "The Hillside Group",
         "© 2027 Copyright held by the owner/author(s).",
         "Hillside ISBN 978-1-941652-24-4",

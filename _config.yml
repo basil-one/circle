@@ -4,9 +4,8 @@ author: Michael Basil
 url: https://circle.basil.one
 baseurl: ""
 repository_url: https://github.com/basil-one/circle
-# Resolves to whichever GitHub Release is currently marked latest.
-paper_author_pdf_url: https://github.com/basil-one/circle/releases/latest/download/circle3-paper-author.pdf
-paper_academic_pdf_url: https://github.com/basil-one/circle/releases/latest/download/circle3-paper-academic.pdf
+# Keep this download available through the first two-edition release.
+paper_pdf_url: https://github.com/basil-one/circle/releases/download/v0.3.4/circle3-paper.pdf
 # Keep plugins list explicit so GitHub Pages matches local builds.
 plugins: []
 action_links:
