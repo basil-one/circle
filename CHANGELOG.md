@@ -10,7 +10,7 @@ For licensing, see `LICENSE.md`.
 
 ### Added
 
-- Offer the Circle3 paper in illustrated Author and proceedings-format Academic editions, with separate downloads and unified verification and publication.
+- Add build, verification, and release support for illustrated Author and proceedings-format Academic editions of the Circle3 paper.
 
 ## [0.3.4] - 2026-11-29
 
