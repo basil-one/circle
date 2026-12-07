@@ -45,13 +45,13 @@ Domain-specific workflows follow the naming convention `Domain: Capability`. Cro
 | [Site: Rendering Integrity](workflows/site-rendering-integrity.yml) | Browser verification, accessibility, and responsive usability at 320px, 768px, and 1280px. |
 | [Site: Performance Integrity](workflows/site-performance-integrity.yml) | Loading performance, responsiveness, and visual stability across representative pages. |
 | [Site: Publish](workflows/site-publish.yml) | Automatic publication of the website using the verified build environment. |
-| [Paper: Build Integrity](workflows/paper-build-integrity.yml) | Reliable generation of a fresh, readable paper PDF. |
-| [Paper: Content Integrity](workflows/paper-content-integrity.yml) | Verification of sampled source content and citation evidence in the generated PDF. |
-| [Paper: Link Integrity](workflows/paper-link-integrity.yml) | Internal navigation, preserved source links, and external destinations in the generated PDF; uncertain external responses are reported as advisories. |
-| [Paper: Rendering Integrity](workflows/paper-rendering-integrity.yml) | Verification that every generated PDF page renders without errors or wholly blank output; visual fidelity remains for human review. |
-| [Paper: Publication Integrity](workflows/paper-publication-integrity.yml) | Read-only verification of published release identity, changelog, PDF readability, and stable/versioned download parity. |
-| [Paper: Preview](workflows/paper-preview.yml) | On-demand PDF generation for human review, independent of full quality verification. |
-| [Release Publish](workflows/release-publish.yml) | Human-initiated, reviewed publication of a versioned milestone and its paper PDF. |
+| [Paper: Build Integrity](workflows/paper-build-integrity.yml) | Reliable generation of fresh, readable Author and Academic PDFs. |
+| [Paper: Content Integrity](workflows/paper-content-integrity.yml) | Verification of sampled source content and citation evidence in both generated PDFs. |
+| [Paper: Link Integrity](workflows/paper-link-integrity.yml) | Internal navigation, preserved source links, and external destinations in both generated PDFs; uncertain external responses are reported as advisories. |
+| [Paper: Rendering Integrity](workflows/paper-rendering-integrity.yml) | Verification that every page in both generated PDFs renders without errors or wholly blank output; visual fidelity remains for human review. |
+| [Paper: Publication Integrity](workflows/paper-publication-integrity.yml) | Read-only verification of published release identity, changelog, PDF readability, and within-edition stable/versioned download parity. |
+| [Paper: Preview](workflows/paper-preview.yml) | On-demand generation of both edition PDFs for human review, independent of full quality verification. |
+| [Release Publish](workflows/release-publish.yml) | Human-initiated, reviewed publication of a versioned milestone with both paper editions. |
 
 ## Quality Gate
 
@@ -69,7 +69,7 @@ The website is published automatically following an approved merge.
 
 Versioned milestones are published separately by human initiation and approval through the Quality Gate.
 
-Release Publish builds the Circle3 paper from the approved revision and publishes it with stable and versioned PDF downloads.
+Release Publish builds both Circle3 paper editions from the approved revision and publishes stable and versioned PDF downloads for each edition.
 
 Paper Publication Integrity verifies the existing publication, including while a newer version is pending. Defects in published releases require human judgment.
 
