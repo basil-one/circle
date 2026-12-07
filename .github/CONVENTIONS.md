@@ -62,4 +62,4 @@ Coherence Integrity protects repository organization and architectural relations
 
 Record notable outcomes under Unreleased in [CHANGELOG.md](../CHANGELOG.md) as work is merged. Preserve published entries.
 
-With human authorization, dispatch Release Publish from `main` with a stable version (`X.Y.Z`). Review and merge the changelog-only PR through the Quality Gate, approving its checks if requested. The workflow verifies the approved revision before tagging and publishing. Rerun the same version to resume an interrupted, unpublished release. See the [paper guide](../scripts/README.md#pdfs-and-interrupted-drafts) for PDF verification and draft recovery.
+With human authorization, dispatch Release Publish from `main` with a stable version (`X.Y.Z`). Review and merge the changelog-only PR through the Quality Gate, approving its checks if requested. The workflow verifies the approved revision before tagging and publishing. Rerun the same version to resume an interrupted, unpublished release. See the [paper guide](../scripts/README.md#reviewed-release-and-recovery) for PDF verification and draft recovery.

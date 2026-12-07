@@ -154,27 +154,19 @@ test("footer navigation reaches the Moves and Lenses collection indexes", async 
   }
 });
 
-test("the published-paper page links to the current release artifact", async ({
+test("the published-paper page retains the single v0.3.4 download until cutover", async ({
   page,
 }) => {
   await page.goto("/paper/");
-  const downloads = page.locator("main a[download]");
-  const base = "https://github.com/basil-one/circle/releases/latest/download";
-  await expect(downloads).toHaveCount(2);
-  await expect(downloads.nth(0)).toHaveText("Author edition — illustrated");
-  await expect(downloads.nth(0)).toHaveAttribute(
+  const download = page.locator(
+    'main a[href^="https://github.com/basil-one/circle/releases/"][href$=".pdf"]',
+  );
+  await expect(download).toHaveCount(1);
+  await expect(download).toHaveText("Download the Circle3 paper (PDF)");
+  await expect(download).toHaveAttribute("download", "");
+  await expect(download).toHaveAttribute(
     "href",
-    `${base}/circle3-paper-author.pdf`,
-  );
-  await expect(downloads.nth(1)).toHaveText(
-    "Academic edition — proceedings format",
-  );
-  await expect(downloads.nth(1)).toHaveAttribute(
-    "href",
-    `${base}/circle3-paper-academic.pdf`,
-  );
-  await expect(downloads.nth(1).locator("..")).toContainText(
-    "draft until proceedings publication",
+    "https://github.com/basil-one/circle/releases/download/v0.3.4/circle3-paper.pdf",
   );
 });
 
