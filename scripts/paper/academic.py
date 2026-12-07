@@ -28,6 +28,7 @@ def anchored_heading(markdown, anchor, shift=0):
 
 def space_lens(body):
     """Keep exercise groups readable while leaving ACM heading and list styles in place."""
+    label_line = re.compile(r"^\*\*[^*\n]+\*\*$", re.MULTILINE)
     parts = []
     for block in re.split(r"(?m)(?=^#{2,4} )", body):
         if block.startswith("## "):
@@ -36,11 +37,17 @@ def space_lens(body):
             parts.append(r"\Needspace{9\baselineskip}")
         elif block.startswith("### "):
             parts.append(r"\Needspace{4\baselineskip}")
-        if re.match(r"#### \d+\. ", block):
+        numbered_prompt = re.match(r"#### \d+\. ", block)
+        if numbered_prompt:
             # Leave room for the question and its short choice or response group.
             parts.append(r"\Needspace{9\baselineskip}\smallskip")
-        block = re.sub(
-            r"(?m)^\*\*[^*\n]+\*\*$",
+        heading, _, content = block.partition("\n\n")
+        if heading.startswith("#### ") and label_line.match(content):
+            if not numbered_prompt:
+                parts.append(r"\Needspace{7\baselineskip}")
+            # Finish the native run-in heading before starting a distinct label.
+            block = "\n\n".join((heading, r"\leavevmode\par\nobreak", content))
+        block = label_line.sub(
             lambda label: r"\Needspace{5\baselineskip}\smallskip\noindent" + "\n" + label[0],
             block,
         )
