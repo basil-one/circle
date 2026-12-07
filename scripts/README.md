@@ -57,21 +57,19 @@ approved revision and publishes the four assets together.
 
 Stable and versioned files must be byte-identical within each edition.
 
-### First two-edition release and Paper page cutover
+### Reader links and first cutover
 
-The single `/paper/` download targets the published v0.3.4 PDF by tag so it remains
-available after the first two-edition release becomes latest. Before authorizing
-that release, verify that the live Paper page uses the pinned link. Release
-Publish can then run through its normal Quality Gate on the changelog-only PR.
+After the first two-edition release, the Paper page should offer
+[Author edition — illustrated](https://github.com/basil-one/circle/releases/latest/download/circle3-paper-author.pdf)
+and [Academic edition — proceedings format](https://github.com/basil-one/circle/releases/latest/download/circle3-paper-academic.pdf).
+Mark the Academic edition as a draft until proceedings publication.
 
-After the first authorized two-edition release is public, use a website PR to
-replace the single download with the stable GitHub Release URLs listed above.
-Use **Author edition — illustrated** and **Academic edition — proceedings format**
-as the link labels. Indicate the Academic edition is a draft until proceedings
-publication. Verify both destinations with Site Link Integrity and verify the
-rendered links with Site Rendering Integrity before closing Issue #85.
-When the proceedings are published, remove the draft label and the prepublication
-DOI advisory in the Paper Link auditor.
+For the one-time cutover, follow [Issue #85](https://github.com/basil-one/circle/issues/85):
+keep the existing v0.3.4 download pinned until both new assets are published,
+then activate and verify the two reader links in a separate website PR.
+Verify the live links and rendering before closing the issue.
+After proceedings publication, remove the draft label and the prepublication
+DOI advisory from the Paper Link auditor.
 
 ### Recover an interrupted release
 
