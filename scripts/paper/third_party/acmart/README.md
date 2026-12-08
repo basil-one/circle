@@ -6,9 +6,10 @@ maintainer is Boris Veytsman. See the notice in `acmart.dtx` and the
 The upstream source permits LPPL 1.3 or any later version.
 
 This distribution contains the two byte-for-byte upstream files needed to
-generate `acmart.cls` with `latex acmart.ins`. The distribution omits the
-upstream documentation, samples, and bibliography support. The class source
-and installer are unmodified. Circle3's proceedings configuration lives in
+generate `acmart.cls` with `latex acmart.ins`. It also includes the upstream
+`ACM-Reference-Format.bst` version 2.2 used by both editions. Its header places
+the style in the public domain. The class source, installer, and bibliography
+style are unmodified. Circle3's proceedings configuration lives in
 `scripts/paper/academic.tex`.
 
 Obtain the complete upstream source from the
@@ -16,3 +17,4 @@ Obtain the complete upstream source from the
 for [v2.22](https://github.com/borisveytsman/acmart/tree/v2.22).
 The vendored files were compared with the [CTAN acmart distribution](https://ctan.org/pkg/acmart).
 The Academic build verifies both sources and the generated class against their pinned hashes.
+Both builds verify the bibliography style against its pinned hash.

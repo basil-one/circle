@@ -27,6 +27,7 @@ from pypdf.generic import (
 )
 
 from scripts.common.link_safety import check_external, same_site
+from scripts.paper.scholarly import CITATION
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -84,6 +85,12 @@ def paper_expectations(config: Path):
         anchors.add(intro_anchor)
     anchors.update(section["anchor"] for section in back_sections)
     source_links = _source_expectations(builder, sections, routes)
+    proceedings = data["proceedings"]
+    pending_doi = (
+        f"https://doi.org/{proceedings['doi']}"
+        if builder._parse_bool(proceedings.get("doi_registration_pending"), default=False)
+        else None
+    )
     return (
         framing["toc_label"],
         toc,
@@ -91,6 +98,7 @@ def paper_expectations(config: Path):
         builder._get_root_url(),
         source_links,
         anchors,
+        pending_doi,
         builder._normalize_site_path,
     )
 
@@ -99,7 +107,7 @@ def _source_expectations(builder, sections, routes):
     source_links = {}
     for section in sections:
         for pattern in section["patterns"]:
-            targets = set()
+            targets = {("internal", f"cite.{key}") for key in CITATION.findall(pattern["body"])}
             for match in re.finditer(r"(?<!!)\[([^\]]+)\]\(([^)]+)\)", pattern["body"]):
                 raw = match.group(2).strip().split()
                 if not raw:
@@ -423,14 +431,13 @@ def bounded_external(url: str, timeout: float):
     return result
 
 
-def proceedings_doi_result(url, result):
-    # Remove this exception when the proceedings are published.
-    if url == "https://doi.org/10.64346/PLoP2026p05" and result[1].startswith("HTTP 404 "):
+def proceedings_doi_result(url, result, pending_doi):
+    if url == pending_doi and result[1].startswith("HTTP 404 "):
         return "uncertain", "DOI registration pending proceedings publication (HTTP 404)"
     return result
 
 
-def check_destinations(sources, check_network, checker, edition):
+def check_destinations(sources, check_network, checker, pending_doi):
     results = {}
     deadline = time.monotonic() + 120
     for url in sorted(sources):
@@ -441,9 +448,8 @@ def check_destinations(sources, check_network, checker, edition):
             results[url] = ("unavailable", "overall network time budget exhausted before check")
         else:
             try:
-                results[url] = checker(url, min(20, remaining))
-                if edition == "academic":
-                    results[url] = proceedings_doi_result(url, results[url])
+                result = checker(url, min(20, remaining))
+                results[url] = proceedings_doi_result(url, result, pending_doi)
             except Exception as error:
                 results[url] = ("unavailable", f"network checker failed: {error}")
     return results
@@ -452,15 +458,17 @@ def check_destinations(sources, check_network, checker, edition):
 def audit(
     path: Path, config: Path, check_network=True, checker=bounded_external, *, edition="author"
 ):
-    label, toc, routes, site_url, source_links, anchors, normalize_route = paper_expectations(
-        config
+    label, toc, routes, site_url, source_links, anchors, pending_doi, normalize_route = (
+        paper_expectations(config)
     )
     if edition == "academic":
         label, toc = None, {}
     issues, sources, named_count, internal_count, outline_count = inspect_pdf(
         path, label, toc, routes, site_url, source_links, anchors, normalize_route
     )
-    results = check_destinations(sources, check_network, checker, edition)
+    results = check_destinations(
+        sources, check_network, checker, pending_doi if edition == "academic" else None
+    )
     broken = [url for url, (category, _) in results.items() if category == "likely broken"]
     uncertain = [url for url, (category, _) in results.items() if category == "uncertain"]
     unavailable = [

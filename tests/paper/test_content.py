@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 from scripts.paper import check_content as content
 from scripts.paper.academic import lens_markdown, verify_proceedings_metadata
+from scripts.paper.scholarly import bibliography_records, latex_citations, reveal_citations
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -48,46 +49,30 @@ class PaperContentTests(unittest.TestCase):
         with patch.object(content, "evidence", side_effect=lambda text: [text]):
             self.assertEqual(content.source_errors(blocks, scopes), [])
 
-    def test_citation_target_and_reference_number(self):
-        self.builder.config["citations"] = [{"text": "source", "annotation": "[9]"}]
-        rules = self.builder._get_citation_annotations()
-        with patch.object(content, "plain_text", side_effect=lambda text: text):
-            errors = content.check_citation(
-                self.builder,
-                0,
-                rules[0],
-                [("p", "p-anchor", "a source")],
-                {"p-anchor": (1, 1, "a source [9]")},
-                {"1": "reference"},
-            )
-        self.assertTrue(any("no numbered References entry" in error for error in errors))
-        with patch.object(content, "plain_text", side_effect=lambda text: text):
-            errors = content.check_citation(
-                self.builder, 0, rules[0], [("p", "p-anchor", "no match")], {}, {"1": "reference"}
-            )
-        self.assertTrue(any("does not match" in error for error in errors))
+    def test_pdf_citations_are_keyed_and_reject_unknown_sources(self):
+        source = "Heading<!-- [@manns-rising-2005] -->"
+        self.assertEqual(reveal_citations(source), "Heading [@manns-rising-2005]")
+        with patch(
+            "scripts.paper.scholarly.bibliography_records",
+            return_value=[{"id": "manns-rising-2005"}],
+        ):
+            self.assertEqual(latex_citations(source), r"Heading \citep{manns-rising-2005}")
+            with self.assertRaisesRegex(ValueError, "unknown-work"):
+                latex_citations("Heading [@unknown-work]")
 
-    def test_matched_marker_lost_during_conversion_is_incomplete(self):
-        self.builder.config["citations"] = [{"text": "source", "annotation": "[9]"}]
-        rule = self.builder._get_citation_annotations()[0]
-        incomplete = []
-        with patch.object(content, "plain_text", return_value="source"):
-            errors = content.check_citation(
-                self.builder,
-                0,
-                rule,
-                [("p", "a", "source")],
-                {"a": (1, 1, "source")},
-                {"1": "reference"},
-                incomplete,
-            )
-        self.assertIn("no numbered References entry", errors[0])
-        self.assertIn("lost during text conversion", incomplete[0])
+    def test_numbered_reference_must_match_its_bibtex_identity(self):
+        records = bibliography_records()
+        with self.assertRaisesRegex(ValueError, "reference 1"):
+            content.reference_numbering("[1] Unrelated work", records)
 
-    def test_unsupported_numeric_references_are_explicit(self):
-        for back in ("# Other\n\n[1] Entry", "# References\n\n[1] Entry"):
-            with self.subTest(back=back), self.assertRaisesRegex(ValueError, "References"):
-                content.reference_entries(back)
+    def test_citation_context_rejects_wrong_reference(self):
+        with patch.object(content, "plain_text", side_effect=lambda text: text):
+            errors = content.citation_context_errors(
+                "lens", "A source [@known-work]", "A source [2]", {"known-work": "1"}
+            )
+        self.assertEqual(
+            errors, ["lens: citation known-work is missing or points to the wrong reference"]
+        )
 
     def test_same_page_boundaries_remain_inclusive(self):
         blocks = [("one", "a", ""), ("two", "b", "")]
@@ -169,17 +154,23 @@ class PaperContentTests(unittest.TestCase):
             "Human-centered computing → Collaborative and social computing theory, concepts and paradigms\n"
             "Michael Basil. 2027. Circle3. ACM, New York, NY, USA\n"
             "PLoP 2026, October 19–22, 2026, Strathmere Country Retreat, Ottawa, Ontario, Canada\n"
+            "Correspondence: michael@basil.one\n"
             "© 2027 Copyright held by the owner/author(s).\n"
             "Hillside ISBN 978-1-941652-24-4\n"
             "https://doi.org/10.64346/PLoP2026p05\n"
         )
+        metadata = {
+            **self.builder.config["proceedings"],
+            "short_title": "Circle3",
+            "email": self.builder.config["metadata"]["email"],
+        }
         with patch(
             "scripts.paper.academic.subprocess.check_output", return_value=first_page
         ) as extract:
-            verify_proceedings_metadata(Path("candidate.pdf"))
+            verify_proceedings_metadata(Path("candidate.pdf"), metadata)
             extract.return_value = first_page.replace("Self, USA", "Self")
             with self.assertRaisesRegex(ValueError, "Self, USA"):
-                verify_proceedings_metadata(Path("candidate.pdf"))
+                verify_proceedings_metadata(Path("candidate.pdf"), metadata)
 
 
 @unittest.skipUnless(os.environ.get("PAPER_PDF_PATH"), "requires same-cycle generated PDF")
@@ -216,12 +207,10 @@ class ActualPaperTests(unittest.TestCase):
         self.assertTrue(any(pattern[0] in error and "fragment" in error for error in errors))
 
     def test_actual_pdf_missing_citation_marker_fails(self):
-        annotation = self.builder._get_citation_annotations()[0]["annotation"]
-        self.assertIn(annotation, self.text)
-        errors = content.check_content(
-            self.builder, self.text.replace(annotation, ""), self.destinations, **self.options
-        )
-        self.assertTrue(any("citations[0]" in error and "marker" in error for error in errors))
+        corrupted = re.sub(r"(developed by Dave Snowden\s*)\[2\]", r"\1", self.text)
+        self.assertNotEqual(corrupted, self.text)
+        errors = content.check_content(self.builder, corrupted, self.destinations, **self.options)
+        self.assertTrue(any("snowden-boone-2007" in error for error in errors))
 
     def test_actual_pdf_back_matter_order_and_first_page_contact(self):
         pages = self.text.split("\f")
@@ -255,18 +244,15 @@ class ActualPaperTests(unittest.TestCase):
                 self.assertTrue(any(content.compact(group) in page for page in pages))
 
     def test_actual_pdf_wrong_reference_number_fails(self):
-        _, _, back = content.plan(self.builder)
-        number, entry = next(iter(content.reference_entries(back).items()))
-        first_word = re.search(r"\w+", entry).group()
         corrupted, replacements = re.subn(
-            rf"(?m)^(\s*){re.escape(number)}\.(\s+{re.escape(first_word)})",
-            r"\g<1>999.\2",
+            r"(?m)^([ \t]*)\[1\]([ \t]+Mary Lynn Manns)",
+            r"\1[999]\2",
             self.text,
             count=1,
         )
         self.assertEqual(replacements, 1)
-        errors = content.check_content(self.builder, corrupted, self.destinations)
-        self.assertTrue(any(f"reference {number} number" in error for error in errors))
+        errors = content.check_content(self.builder, corrupted, self.destinations, **self.options)
+        self.assertTrue(any("consecutive numbers" in error for error in errors))
 
 
 if __name__ == "__main__":

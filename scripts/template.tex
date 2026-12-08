@@ -2,7 +2,10 @@
 \usepackage[utf8]{inputenc}
 \usepackage{xcolor}
 \usepackage{graphicx}
+\usepackage[numbers,square]{natbib}
 \usepackage{hyperref}
+% The Author template supplies its own linked bibliography heading.
+\renewcommand{\bibsection}{}
 \usepackage[margin=0.75in]{geometry}
 \usepackage{fancyhdr}
 \usepackage{setspace}
@@ -62,6 +65,10 @@
 
 % Hyperlink colors - ensure all links are blue
 \hypersetup{
+  pdftitle={$title$},
+  pdfauthor={$author$},
+  pdfkeywords={$pdf_keywords$},
+  pdflang={$language$},
   colorlinks=true,
   linkcolor=blue,
   urlcolor=blue,

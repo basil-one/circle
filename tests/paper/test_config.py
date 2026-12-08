@@ -57,7 +57,8 @@ class CopyrightNoticeConfigTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "HTTPS URL"):
             self.builder._get_copyright_notice()
 
-    def test_notice_variables_are_injected_only_when_configured(self):
+    @patch.object(BUILD_PDF, "latex_citations", return_value="")
+    def test_notice_variables_are_injected_only_when_configured(self, _citations):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "preview.pdf"
             success = subprocess.CompletedProcess(["pandoc"], 0, b"", b"")
@@ -267,7 +268,7 @@ class PaperMarkdownAssemblyTests(unittest.TestCase):
             intro_label="Introduction",
             intro_anchor="shared",
             include_intro_in_toc=True,
-            back_matter_markdown="# Acknowledgements\n\nThanks.\n\n# References\n\nReferences text",
+            back_matter_markdown="# Acknowledgements\n\nThanks.\n\n# References",
             include_back_matter_in_toc=True,
             discussion_title="Discussion",
             discussion_anchor="discussion",
@@ -287,7 +288,9 @@ class PaperMarkdownAssemblyTests(unittest.TestCase):
         self.assertLess(markdown.index("Introduction text"), markdown.index("Discussion text"))
         self.assertLess(markdown.index("Discussion text"), markdown.index("Conclusion text"))
         self.assertLess(markdown.index("Conclusion text"), markdown.index("Thanks."))
-        self.assertLess(markdown.index("Thanks."), markdown.index("References text"))
+        self.assertLess(
+            markdown.index("Thanks."), markdown.index(r"\bibliography{circle3-references}")
+        )
 
 
 if __name__ == "__main__":
