@@ -152,7 +152,7 @@ In residential governance settings, long-running disputes had left people guarde
 - [Establish the Circle](/moves/establish/){: data-ga-event="learn_more" data-ga-label="integrate_to_establish"} – When integrative dialogue would benefit from a recurring home, establishing a Circle provides continuity and space for shared understanding to develop.
 - [Reconcile the Intention](/moves/reconcile/){: data-ga-event="learn_more" data-ga-label="integrate_to_reconcile"} – When a group needs a shared reference for decisions, reconciliation can carry insights from conversation into an evolving intention.
 
-### [Zen Leadership Patterns](https://zenleader.global){: data-ga-event="external_link" data-ga-label="integrate_to_zen_leadership"}
+### [Zen Leadership Patterns](https://zenleader.global){: data-ga-event="external_link" data-ga-label="integrate_to_zen_leadership"}<!-- [@whitelaw-2020] -->
 
 These patterns offer ways to notice and work with different forms of energy in conversation.
 
@@ -161,7 +161,7 @@ These patterns offer ways to notice and work with different forms of energy in c
 - *Collaborator*: When relationships, participation, or mutual understanding need attention.
 - *Visionary*: When the group is stuck in existing assumptions and needs to explore possibilities.
 
-### [Fearless Change Patterns](https://fearlesschangepatterns.com){: data-ga-event="external_link" data-ga-label="integrate_to_fearless_change"}
+### [Fearless Change Patterns](https://fearlesschangepatterns.com){: data-ga-event="external_link" data-ga-label="integrate_to_fearless_change"}<!-- [@manns-rising-2005] -->
 
 These patterns offer complementary ways to make participation and reflection possible.
 

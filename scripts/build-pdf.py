@@ -27,6 +27,21 @@ from pathlib import Path
 from typing import Any, Dict, List, Tuple, Union
 from urllib.parse import urlparse
 
+if __name__ == "__main__":
+    from paper.scholarly import (
+        BIBLIOGRAPHY_MARKDOWN,
+        latex_citations,
+        latex_environment,
+        reveal_citations,
+    )
+else:
+    from scripts.paper.scholarly import (
+        BIBLIOGRAPHY_MARKDOWN,
+        latex_citations,
+        latex_environment,
+        reveal_citations,
+    )
+
 # Configure logging
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
@@ -466,6 +481,10 @@ class CirclePDFBuilder:
             )
             return False
 
+        if shutil.which("latexmk") is None or shutil.which("bibtex") is None:
+            logger.error("Latexmk and BibTeX are required to build the bibliography.")
+            return False
+
         pdf_engine = self._get_pdf_engine()
         if shutil.which(pdf_engine) is None:
             logger.error(
@@ -676,83 +695,7 @@ class CirclePDFBuilder:
         # Remove extra blank lines (more than 2 in a row)
         content = re.sub(r"\n\n\n+", "\n\n", content)
 
-        # PDF-only: append citation markers (e.g. "[Snowden & Boone 2007]") configured
-        # in plop.paper.config.yaml, without editing the shared web/PDF source files.
-        content = self._apply_citation_annotations(content)
-
-        return content.strip()
-
-    def _get_citation_annotations(self) -> List[Dict[str, Any]]:
-        """Return configured citation annotation rules (optional, PDF-only).
-
-        Each rule matches either a link target ('url') or literal text ('text')
-        in pattern/lens bodies and appends an 'annotation' (e.g. "[Author Year]")
-        right after the match. This lets the PDF carry in-text citations for
-        sources originally linked as videos/landing pages, without touching the
-        shared _moves/_lenses markdown files used by the website.
-        """
-        raw = self.config.get("citations")
-        if raw is None:
-            return []
-        if not isinstance(raw, list):
-            raise ValueError("Config section 'citations' must be a list")
-
-        rules: List[Dict[str, Any]] = []
-        for idx, item in enumerate(raw):
-            if not isinstance(item, dict):
-                raise ValueError(f"citations[{idx}] must be a mapping/object")
-
-            annotation = self._require_dict_str(item, "annotation", context=f"citations[{idx}]")
-            url = str(item.get("url") or "").strip()
-            text = str(item.get("text") or "").strip()
-            if not url and not text:
-                raise ValueError(f"citations[{idx}] must include either 'url' or 'text'")
-
-            first_only = self._parse_bool(item.get("first_only"), default=False)
-            rules.append(
-                {"url": url, "text": text, "annotation": annotation, "first_only": first_only}
-            )
-
-        return rules
-
-    def _apply_citation_annotations(self, content: str) -> str:
-        """Append configured citation markers after matched links or text."""
-        rules = self._get_citation_annotations()
-        if not rules or not content:
-            return content
-
-        link_pattern = re.compile(r"(?<!!)\[([^\]]+)\]\(([^)\s]+)\)")
-
-        for rule in rules:
-            annotation = rule["annotation"]
-            first_only = rule["first_only"]
-
-            if rule["url"]:
-                target = rule["url"].rstrip("/")
-                seen = 0
-
-                def replace_link(match: re.Match, _target=target, _annotation=annotation) -> str:
-                    nonlocal seen
-                    url = match.group(2).strip().rstrip("/")
-                    if url != _target:
-                        return match.group(0)
-                    if first_only and seen:
-                        return match.group(0)
-                    seen += 1
-                    return f"{match.group(0)} {_annotation}"
-
-                content = link_pattern.sub(replace_link, content)
-
-            elif rule["text"]:
-                text_pattern = re.compile(re.escape(rule["text"]))
-                count = 1 if first_only else 0
-                content = text_pattern.sub(
-                    lambda m, _annotation=annotation: f"{m.group(0)} {_annotation}",
-                    content,
-                    count=count,
-                )
-
-        return content
+        return reveal_citations(content).strip()
 
     def _read_and_clean_pattern(self, pattern_file: str) -> Tuple[Dict[str, Any], str]:
         """Read a pattern markdown file, parse frontmatter, and clean the body."""
@@ -1286,7 +1229,8 @@ class CirclePDFBuilder:
             # Place the target with the heading, after the template's page-break guard.
             heading = rf"\section[{label}]{{\phantomsection\hypertarget{{{anchor}}}{{}}{label}}}"
             chunks.append(f"```{{=latex}}\n{heading}\\label{{{anchor}}}\n```")
-            self._append_pdf_markdown(chunks, section["body"], permalink_to_anchor)
+            body = BIBLIOGRAPHY_MARKDOWN if section["label"] == "References" else section["body"]
+            self._append_pdf_markdown(chunks, body, permalink_to_anchor)
 
     def _build_pdf_toc(
         self,
@@ -1319,7 +1263,7 @@ class CirclePDFBuilder:
     def _plan_back_matter(self, markdown, used_anchors):
         if not markdown.strip():
             return []
-        preamble, *sections = re.split(r"(?m)^#[ \t]+([^\n]+)\n", markdown.strip())
+        preamble, *sections = re.split(r"(?m)^#[ \t]+([^\n]+)(?:\n|$)", markdown.strip())
         if preamble.strip() or not sections:
             raise ValueError("Back matter must start with a level-one Markdown heading")
         return [
@@ -1650,6 +1594,8 @@ class CirclePDFBuilder:
             raise ValueError("Missing required config value: framing.images[1]")
         conclusion_image = str(conclusion.get("image") or "").strip()
 
+        engine = self._get_pdf_engine()
+        engine_option = "-pdf" if engine == "pdflatex" else f"-{engine}"
         args = [
             "pandoc",
             "--from",
@@ -1658,12 +1604,16 @@ class CirclePDFBuilder:
             "pdf",
             "--template",
             str(template_path),
-            "--pdf-engine",
-            self._get_pdf_engine(),
+            "--pdf-engine=latexmk",
+            f"--pdf-engine-opt={engine_option}",
             "-V",
             "title=" + str(title),
             "-V",
             "author=" + str(author),
+            "-V",
+            "pdf_keywords=" + self._escape_latex_text(", ".join(keywords_list)),
+            "-V",
+            "language=" + self._require_config_str("metadata", "language"),
             "-V",
             "date=" + str(date),
             "-V",
@@ -1711,8 +1661,11 @@ class CirclePDFBuilder:
             framing, inline_key="abstract", file_key="abstract_file"
         )
         variables = {
+            **{key: str(value) for key, value in self.config["proceedings"].items()},
             "title": self._escape_latex_text(metadata["title"]),
             "author": self._escape_latex_text(metadata["author"]),
+            "short_title": self._escape_latex_text(framing["title"]),
+            "language": self._require_config_str("metadata", "language"),
             "email": metadata["email"],
             "keywords": self._escape_latex_text(", ".join(metadata["keywords"])),
             "abstract": self._markdown_to_latex(abstract),
@@ -1726,6 +1679,7 @@ class CirclePDFBuilder:
     ) -> bool:
         """Call pandoc with custom template."""
         try:
+            markdown_content = latex_citations(markdown_content)
             if self.edition == "academic":
                 return self._build_academic(markdown_content, output_path)
             template_path = self.config_path.parent / "template.tex"
@@ -1748,6 +1702,7 @@ class CirclePDFBuilder:
                 input=markdown_content.encode("utf-8"),
                 capture_output=True,
                 cwd=str(self.root_dir),
+                env=latex_environment(),
             )
             if result.returncode != 0:
                 logger.error(f"Pandoc error: {result.stderr.decode('utf-8')}")

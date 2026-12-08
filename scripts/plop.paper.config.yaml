@@ -8,12 +8,30 @@ metadata:
   date: November 2026
   email: michael@basil.one
   url: https://circle.basil.one
+  language: en
   keywords:
     - change leadership
     - organizational change
     - complexity
     - sensemaking
     - integrative facilitation
+
+proceedings:
+  institution: Self
+  city: Chicago
+  state: Illinois
+  country: USA
+  ccs_id: 10003120.10003130.10003131
+  ccs_domain: Human-centered computing
+  ccs_topic: Collaborative and social computing theory, concepts and paradigms
+  year: "2027"
+  conference_short: PLoP 2026
+  conference: 33rd Conference on Pattern Languages of Programs, People, and Practices
+  conference_date: October 19–22, 2026
+  venue: Strathmere Country Retreat, Ottawa, Ontario, Canada
+  isbn: 978-1-941652-24-4
+  doi: 10.64346/PLoP2026p05
+  doi_registration_pending: true
 
 framing:
   title: Circle3
@@ -41,18 +59,6 @@ body:
   # Level-one back-matter headings supply the Author TOC labels and destinations.
   back_matter_file: content/plop.paper.back-matter.md
   include_back_matter_in_toc: true
-
-# Append PDF-only citations after matching URLs or literal text in shared content.
-# Reference numbers must match content/plop.paper.back-matter.md.
-citations:
-  - url: https://www.youtube.com/watch?v=N7oz366X0-8
-    annotation: "[2]"
-  - url: https://zenleader.global/resources/febi-assessment
-    annotation: "[3]"
-  - url: https://zenleader.global
-    annotation: "[3]"
-  - url: https://fearlesschangepatterns.com
-    annotation: "[1]"
 
 sections:
   - title: Three Guiding Moves

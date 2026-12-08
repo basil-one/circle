@@ -1,6 +1,6 @@
 # Circle3 paper builds and releases
 
-Both editions use the same approved manuscript and citation configuration. The illustrated
+Both editions use the same approved manuscript and BibTeX bibliography. The illustrated
 Author edition uses the existing XeLaTeX template and Noto fonts. The text-focused Academic
 edition uses pdfLaTeX and the native single-column `acmlarge` format from modern ACM `acmart`.
 
@@ -12,9 +12,9 @@ On Debian/Ubuntu, install the dependencies and build both editions from the repo
 bash scripts/build-paper-pdf.sh --install-deps
 ```
 
-With Pandoc, TeX Live (including XeLaTeX, pdfLaTeX, Libertine, NewTX, Inconsolata, and
-Kastrup), Noto Sans/Serif, and Poppler already installed, run `bash scripts/build-paper-pdf.sh`.
-On macOS use Pandoc, MacTeX, Noto fonts, and Poppler.
+With Pandoc, Latexmk, TeX Live (including BibTeX, XeLaTeX, pdfLaTeX, Libertine, NewTX,
+Inconsolata, and Kastrup), Noto Sans/Serif, and Poppler already installed, run
+`bash scripts/build-paper-pdf.sh`. On macOS use Pandoc, MacTeX, Noto fonts, and Poppler.
 
 The Academic build generates the class from the [vendored acmart 2.22 sources](paper/third_party/acmart/README.md)
 and verifies the source and class hashes. It downloads the organizer's
@@ -81,8 +81,8 @@ For the one-time cutover, follow [Issue #85](https://github.com/basil-one/circle
 keep the existing v0.3.4 download pinned until both new assets are published,
 then activate and verify the two reader links in a separate website PR.
 Verify the live links and rendering before closing the issue.
-After proceedings publication, remove the draft label and the prepublication
-DOI advisory from the Paper Link auditor.
+After proceedings publication, remove the draft label and set
+`proceedings.doi_registration_pending` to `false`.
 
 ### Recover an interrupted release
 
@@ -109,35 +109,45 @@ two-edition release is pending. A defect in a published release requires a human
 ## Config shape (top-level)
 
 - `output`: `filename`, `directory`
-- `metadata`: `title`, `author`, `date`, `url`, `email`, `keywords`
+- `metadata`: `title`, `author`, `date`, `url`, `email`, `language`, `keywords`
+- `proceedings`: Academic affiliation, CCS code and descriptor, conference, year, ISBN, DOI, and registration status
 - `framing`: cover/abstract/TOC labels + cover images + `abstract_file` and optional `copyright_notice`
 - `body`: `introduction_file` + `back_matter_file` (+ labels/anchors/include flags)
 - `sections`: ordered pattern sections with `intro_image` and `patterns[]` entries
 - `conclusion`: final page (image + main text file + CTA)
-- `citations` (optional): PDF-only in-text citation markers appended after a matched link `url` or literal `text` in pattern/lens bodies (see below)
 
 Inline markdown in YAML is not supported; use `*_file` keys.
 
-### In-text citation markers (`citations`)
+### Scholarly sources and PDF structure
 
-`_moves/*.md` and `_lenses/*.md` are shared between the website and the PDF, so
-they should stay free of paper-specific citation formatting. To satisfy academic
-citation requirements in the PDF only, add rules under top-level `citations` in
-`plop.paper.config.yaml`:
+The shared pattern and lens Markdown puts citation keys at their points of use, for
+example `<!-- [@manns-rising-2005] -->`. The web build treats these as HTML comments.
+The paper generator reveals the keys and emits native Natbib citation commands. Raw
+inline LaTeX keeps keys out of bookmarks for citations that appear in headings.
+[One BibTeX file](content/circle3-references.bib) holds the records. Both editions run
+BibTeX through Latexmk with the pinned ACM reference style for numeric labels and
+active bibliography links. Back-matter headings come from the shared Markdown.
+The templates use Natbib's public bibliography-heading hook to keep a single
+References heading and preserve its distinct navigation target.
 
-```yaml
-citations:
-  - url: https://fearlesschangepatterns.com   # matches a markdown link target
-    annotation: "[3]"                          # appended right after the match; must match the numbered References entry
-  - text: "**affect labeling**"                # or match literal text instead
-    annotation: "[2]"
-    first_only: true                           # only annotate the first occurrence
-```
+Shared title, author, email, language, and keywords come from `metadata`.
+`proceedings` supplies the approved Academic affiliation, CCS, event, year, ISBN, and
+DOI. The abstract and acknowledgements remain shared Markdown. The Academic build
+uses native `acmart` title, affiliation, correspondence, abstract, CCS, and `acks`
+commands and emits the matching `CCSXML` in the LaTeX source. ACM/HyperXMP supplies
+Academic XMP, including the DOI and ISBN from the checksum-verified Hillside
+patch. The Author template supplies title, author, and keywords with Hyperref in
+its PDF document information. Both PDFs declare their language in the catalog.
 
-Each rule matches either `url` (a link target, trailing slash-insensitive) or
-`text` (literal, matched as-is — include markdown emphasis like `**...**` if
-needed), and appends `annotation` immediately after the match. `first_only`
-(default `false`) limits annotation to the first match only. Annotations use
-ACM-style bracketed numeric citations (e.g. `[3]`) matching the numbered
-References list. Keep this list in sync with `content/plop.paper.back-matter.md`,
-including citation numbers if the reference order changes.
+The Academic template uses native sections, an appendix, and lists. It translates
+standalone exercise labels into ACM description lists. Local page-break guards keep
+lens openings and prompt choices together. The template keeps the proceedings
+running-header switch described above. The Author template keeps its illustrated
+section covers, abstract and rights page, and linked TOC for its distinct layout.
+
+Both PDFs have searchable text, bookmarks, and link destinations. The verified
+PDFs lack a structure tree. The current TeX installation rejects the modern
+`DocumentMetadata` tagging key in a test build, and ACM's documented full-tagging
+path uses LuaLaTeX with a different font path from the verified pdfLaTeX Type 1
+build. The Author illustrations have no PDF alternative text. These builds do not
+claim PDF/UA conformance or a validated assistive-technology reading order.

@@ -4,7 +4,7 @@ set -euo pipefail
 if [[ "${1:-}" == --install-deps ]]; then
   sudo apt-get update
   sudo apt-get install -y \
-    pandoc texlive-xetex texlive-latex-recommended texlive-latex-extra \
+    pandoc latexmk texlive-xetex texlive-latex-recommended texlive-latex-extra \
     texlive-fonts-recommended texlive-fonts-extra \
     fontconfig fonts-noto-core fonts-noto-ui-core poppler-utils
 fi

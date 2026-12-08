@@ -9,6 +9,8 @@ from tempfile import TemporaryDirectory
 from textwrap import indent
 from urllib.request import urlopen
 
+from .scholarly import BIBLIOGRAPHY_MARKDOWN, latex_environment
+
 ACMART = Path(__file__).resolve().parent / "third_party" / "acmart"
 HILLSIDE = "https://drive.google.com/uc?export=download&id=1ls79MMzcZ3EULI17f96lzDiTT3WzuPjS"
 CLASS_SHA = "240f8f02aeda394e2912b75751d0cbb671f59159001fc09d6bef682093df4f1b"
@@ -73,6 +75,8 @@ def back_matter(sections):
             start = f"```{{=latex}}\n\\begin{{acks}}\n\\label{{{anchor}}}\n```"
             parts.extend((start, body, "```{=latex}\n\\end{acks}\n```"))
         else:
+            if label == "References":
+                body = BIBLIOGRAPHY_MARKDOWN
             parts.append(f"# {label} {{#{anchor} .unnumbered}}\n\n{body}")
     return "\n\n".join(parts)
 
@@ -138,16 +142,16 @@ def build(markdown, variables, output):
         for name, value in variables.items():
             args.extend(("-V", f"{name}={value}"))
         subprocess.run(args, cwd=work, input=markdown, text=True, check=True, timeout=60)
-        for _ in range(2):
-            subprocess.run(
-                ["pdflatex", "-interaction=nonstopmode", "-halt-on-error", "paper.tex"],
-                cwd=work,
-                check=True,
-                timeout=120,
-            )
+        subprocess.run(
+            ["latexmk", "-pdf", "-interaction=nonstopmode", "-halt-on-error", "paper.tex"],
+            cwd=work,
+            check=True,
+            timeout=180,
+            env=latex_environment(),
+        )
         pdf = work / "paper.pdf"
         verify_format(pdf)
-        verify_proceedings_metadata(pdf)
+        verify_proceedings_metadata(pdf, variables)
         output.write_bytes(pdf.read_bytes())
 
 
@@ -164,19 +168,20 @@ def verify_format(pdf):
         raise ValueError("Academic PDF must use embedded Type 1 fonts")
 
 
-def verify_proceedings_metadata(pdf):
+def verify_proceedings_metadata(pdf, metadata):
     text = subprocess.check_output(["pdftotext", "-layout", pdf, "-"], text=True, timeout=60)
     first_page = " ".join(text.split("\f", 1)[0].split())
     expected = (
-        "Human-centered computing → Collaborative and social computing theory, concepts and paradigms",
-        "PLoP 2026, October 19–22, 2026, Strathmere Country Retreat, Ottawa, Ontario, Canada",
-        ". 2027. Circle3",
+        f"{metadata['ccs_domain']} → {metadata['ccs_topic']}",
+        f"{metadata['conference_short']}, {metadata['conference_date']}, {metadata['venue']}",
+        f". {metadata['year']}. {metadata['short_title']}",
         "ACM, New York, NY, USA",
         # acmlarge prints the institution and country. City and state remain in the source.
-        ", Self, USA",
-        "© 2027 Copyright held by the owner/author(s).",
-        "Hillside ISBN 978-1-941652-24-4",
-        "https://doi.org/10.64346/PLoP2026p05",
+        f", {metadata['institution']}, {metadata['country']}",
+        f"Correspondence: {metadata['email']}",
+        f"© {metadata['year']} Copyright held by the owner/author(s).",
+        f"Hillside ISBN {metadata['isbn']}",
+        f"https://doi.org/{metadata['doi']}",
     )
     missing = [item for item in expected if item not in first_page]
     if missing:

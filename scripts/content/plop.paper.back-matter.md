@@ -12,7 +12,3 @@
     - <https://japaneseculturecenter.com/classes/aikido>
 
 # References
-
-1. Mary Lynn Manns and Linda Rising. 2005. *Fearless Change: Patterns for Introducing New Ideas*. Addison-Wesley Professional, Boston, MA.
-2. David J. Snowden and Mary E. Boone. 2007. A Leader's Framework for Decision Making. *Harvard Business Review* 85, 11 (2007), 68–76, 149.
-3. Ginny Whitelaw. 2020. *Resonate: Zen and the Way of Making a Difference*. Koehler Books, Virginia Beach, VA.
