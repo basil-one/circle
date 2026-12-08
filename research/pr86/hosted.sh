@@ -56,7 +56,7 @@ stage=manuscript-export
 curl -fsSL --retry 3 'https://drive.google.com/uc?export=download&id=1ls79MMzcZ3EULI17f96lzDiTT3WzuPjS' \
   -o "$study/source/HillsidePatch-doi.tex"
 python3 "$kit/export_tex.py" "$repo" "$study/source"
-for spec in 'author aligned' 'academic tagged-note'; do
+for spec in 'author anchors' 'academic clean-metadata'; do
   read -r edition variant <<<"$spec"
   stage="$edition-build"
   bash "$kit/build.sh" "$repo" "$study" "$edition" ua-2 "$variant"

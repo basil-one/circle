@@ -29,6 +29,7 @@ for edition in ("academic", "author"):
     )
     builder.config["output"]["directory"] = str(output)
     if edition == "author":
+        builder.config["pdf_engine"] = "lualatex"
         def author_tex(markdown, target, *, short_toc=""):
             args, *_ = builder._build_pandoc_arguments(
                 root / "scripts/template.tex", output / "author.tex", short_toc

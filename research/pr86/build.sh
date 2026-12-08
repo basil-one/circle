@@ -5,7 +5,14 @@ study=$(realpath "$2")
 edition=$3
 standard=$4
 variant=${5:-raw}
-work="$study/experiments/$edition-$standard-$variant"
+engine=${CIRCLE_PROBE_ENGINE:-lualatex}
+engine_option=-lualatex
+suffix=
+if [[ $engine == pdflatex ]]; then
+  engine_option=-pdf
+  suffix=-pdftex
+fi
+work="$study/experiments/$edition-$standard-$variant$suffix"
 mkdir -p "$work"
 export BIBINPUTS="$repo/scripts/content${BIBINPUTS:+:$BIBINPUTS}:"
 export BSTINPUTS="$repo/scripts/paper/third_party/acmart${BSTINPUTS:+:$BSTINPUTS}:"
@@ -30,7 +37,7 @@ if [[ $variant != raw ]]; then
 fi
 cd "$work"
 export SOURCE_DATE_EPOCH=1796745600
-latexmk -g -lualatex -interaction=nonstopmode -halt-on-error paper.tex >build.log 2>&1 || {
+latexmk -g "$engine_option" -interaction=nonstopmode -halt-on-error paper.tex >build.log 2>&1 || {
   tail -45 build.log
   exit 1
 }

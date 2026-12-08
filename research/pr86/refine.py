@@ -25,7 +25,7 @@ def academic(text):
         f"\\ExplSyntaxOn\n\\pdfmeta_xmp_add:n {{<prism:isbn>{isbn}</prism:isbn>}}\n\\ExplSyntaxOff\n"
     )
     text = text.replace(r"\begin{document}", metadata + r"\begin{document}", 1)
-    if variant == "tagged-note":
+    if variant in {"tagged-note", "clean-metadata"}:
         # acmart copies its footnote handler before the kernel installs tagging.
         # Rebind the copy after installation, keeping the verified Hillside title.
         note = r"""
@@ -34,6 +34,12 @@ def academic(text):
 \makeatother
 """
         text = text.replace(r"\begin{document}", note + r"\begin{document}", 1)
+    if variant == "clean-metadata":
+        classification, = re.findall(r"\\ccsdesc\[500\]\{([^{}]+)\}", text)
+        subject = classification.replace("~", " / ", 1)
+        text = text.replace(r"\maketitle" + "\n",
+                            r"\maketitle" + "\n"
+                            + rf"\hypersetup{{pdfsubject={{{subject}}}}}" + "\n", 1)
     if variant == "native-title":
         # Controlled probe only. Load the exact patch but preserve the current
         # class's accessible title implementation. Compare visible branding.
@@ -79,7 +85,7 @@ def author(text):
         new = (r"\tagpdfparaOff\tagstructbegin{tag=H1}\tagmcbegin{}\leavevmode" + "\n"
                + old + "\n" + r"\par\tagmcend\tagstructend\tagpdfparaOn")
         text = text.replace(old, new, 1)
-    if variant in {"refined", "checked", "aligned"}:
+    if variant in {"refined", "checked", "aligned", "anchors"}:
         # Use the native tagged contentsline machinery for the existing compact,
         # curated TOC. The two columns still align visually within a single block.
         start = text.index(r"\begin{tabular}{@{}l@{\hspace{2.5em}}r@{}}")
@@ -89,7 +95,7 @@ def author(text):
         toc = ["\\begin{minipage}{0.52\\textwidth}",
                "\\setcounter{tocdepth}{2}",
                "\\UseTaggingSocket{toc/starttoc/before}{Table of Contents}"]
-        if variant == "aligned":
+        if variant in {"aligned", "anchors"}:
             # Reuse LaTeX's tagged TOC row rendering without the default
             # section-row vertical gap, dotted leaders or forced bold.
             toc.insert(1, r"""
@@ -103,10 +109,41 @@ def author(text):
             label = label.removeprefix(r"\hspace{1em}")
             toc.append(rf"\contentsline{{{level}}}{{{label}}}{{\pageref*{{{destination}}}}}{{{destination}}}")
         toc.extend(["\\UseTaggingSocket{toc/starttoc/after}{Table of Contents}", "\\end{minipage}"])
-        if variant == "aligned":
+        if variant in {"aligned", "anchors"}:
             # LaTeX counters are otherwise global even inside this minipage.
             toc.append(r"\setcounter{tocdepth}{3}")
         text = text[:start] + "\n".join(toc) + text[end:]
+    if variant == "anchors":
+        # Put each named navigation target inside the relevant heading
+        # or the structural group containing its illustrated cover.
+        text = text.replace(r"\hypertarget{abstract}{}\phantomsection\label{abstract}", "", 1)
+        text = text.replace(r"\tagstructbegin{tag=H1}\tagmcbegin{}\leavevmode" + "\n"
+                            + r"{\Large \headingfont\bfseries\color{headingcolor} Abstract}",
+                            r"\tagstructbegin{tag=H1}\MakeLinkTarget*{abstract}\label{abstract}"
+                            + r"\tagmcbegin{}\leavevmode" + "\n"
+                            + r"{\Large \headingfont\bfseries\color{headingcolor} Abstract}", 1)
+        text = re.sub(r"\\hypertarget\{introduction\}\{\}\s*\\phantomsection\s*\\label\{introduction\}\s*",
+                      "", text, count=1)
+        text = text.replace(r"\section{Introduction}",
+                            r"\NextLinkTarget{introduction}\section{Introduction}\label{introduction}", 1)
+        for title in ("Acknowledgements", "References"):
+            name = title.lower()
+            old = rf"\section[{title}]{{\phantomsection\hypertarget{{{name}}}{{}}{title}}}\label{{{name}}}"
+            new = rf"\NextLinkTarget{{{name}}}\section{{{title}}}\label{{{name}}}"
+            assert old in text
+            text = text.replace(old, new, 1)
+        image_cover = re.compile(
+            r"\\hypertarget\{((?:section-|pattern-)[^{}]+|discussion|conclusion)\}\{\}"
+            r"\s*\\phantomsection\s*\\label\{\1\}"
+            r"(\s*\\vspace\*\{\\fill\}\s*\\begin\{center\}\s*"
+            r"\\CircleThreeImage[^\n]+\s*\\end\{center\})"
+        )
+        def cover(match):
+            name, image = match.groups()
+            return (rf"\tagstructbegin{{tag=Div}}\MakeLinkTarget*{{{name}}}\label{{{name}}}"
+                    + image + "\n" + r"\tagstructend")
+        text, count = image_cover.subn(cover, text)
+        assert count == 10, count
     return text
 
 path.write_text(academic(source) if edition == "academic" else author(source))
