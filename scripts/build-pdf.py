@@ -1173,12 +1173,24 @@ class CirclePDFBuilder:
                 self._latex_hypertarget_block(anchor, prepend_page_break=page_break_needed)
             )
 
+    @staticmethod
+    def _keep_author_lens_ratings(body: str) -> str:
+        """Reserve room for a numbered rating prompt and the start of its scale."""
+        rating = re.compile(r"(?m)^[-+*] .+ \(\d+[–-]\d+\)$")
+        blocks = re.split(r"(?m)(?=^#{1,3} )", body)
+        for index, block in enumerate(blocks):
+            if re.match(r"### \d+\. ", block) and rating.search(block):
+                blocks[index] = "\\Needspace{7\\baselineskip}\n\n" + block
+        return "".join(blocks)
+
     def _render_pdf_patterns(
         self,
         chunks: List[str],
         patterns: List[Dict[str, Any]],
         permalink_to_anchor: Dict[str, str],
         page_break_needed: bool = False,
+        *,
+        appendix: bool = False,
     ) -> bool:
         for pattern in patterns:
             self._append_pdf_anchor(
@@ -1189,6 +1201,8 @@ class CirclePDFBuilder:
             )
             page_break_needed = False
             body = str(pattern.get("body") or "")
+            if appendix:
+                body = self._keep_author_lens_ratings(body)
             chunks.append(self._rewrite_pdf_internal_links(body, permalink_to_anchor))
             page_break_needed = True
         return page_break_needed
@@ -1211,7 +1225,7 @@ class CirclePDFBuilder:
                 appendix=appendix,
             )
             page_break_needed = self._render_pdf_patterns(
-                chunks, section.get("patterns", []), permalink_to_anchor, False
+                chunks, section.get("patterns", []), permalink_to_anchor, appendix=appendix
             )
         return page_break_needed
 
@@ -1238,7 +1252,7 @@ class CirclePDFBuilder:
                 appendix=True,
             )
             page_break_needed = self._render_pdf_patterns(
-                chunks, section.get("patterns", []), permalink_to_anchor, False
+                chunks, section.get("patterns", []), permalink_to_anchor, appendix=True
             )
 
     def _append_pdf_markdown(

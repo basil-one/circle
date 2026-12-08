@@ -205,6 +205,23 @@ class ActualPaperTests(unittest.TestCase):
         )
         self.assertTrue(any("citations[0]" in error and "marker" in error for error in errors))
 
+    def test_author_paragraph_and_rating_prompt_keep_their_opening_groups(self):
+        if self.options["shared_pages"]:
+            self.skipTest("Author edition pagination")
+        pages = [content.compact(page) for page in self.text.split("\f")]
+        context = (
+            "As circumstances change, the Circle may continue as a small recurring group, "
+            "evolve into a broader coalition or community of practice, "
+            "or adjourn when its purpose has been fulfilled."
+        )
+        fear = (
+            "When fear is present across conversations, how strongly does each type of energy "
+            "show up? Driver (1–10)"
+        )
+        for group in (context, fear):
+            with self.subTest(group=group):
+                self.assertTrue(any(content.compact(group) in page for page in pages))
+
     def test_actual_pdf_wrong_reference_number_fails(self):
         _, _, back = content.plan(self.builder)
         number, entry = next(iter(content.reference_entries(back).items()))

@@ -21,9 +21,20 @@ and verifies the source and class hashes. It downloads the organizer's
 [Hillside DOI patch](https://drive.google.com/file/d/1ls79MMzcZ3EULI17f96lzDiTT3WzuPjS/view?usp=sharing)
 and verifies its pinned SHA-256 before use. TODO: confirm permission to redistribute the
 Hillside patch before any future vendoring.
+
+The supplied 2014–2016 PLoP template produced 630 × 810 pt pages in [PR #84](https://github.com/basil-one/circle/pull/84).
+Its legacy class lacks the title hook used by the 2026 Hillside patch. The maintained
+`acmart` class with `acmlarge` accepts that patch and produces the intended US Letter
+layout with embedded Type 1 fonts.
 [SugarLoaf PLoP 2022](https://www.plopcon.org/pastplops/2022/index.php?nav=sl-ploppaperscfp)
-provides the single-column ACM precedent. The build checks proceedings metadata,
-US Letter page size, and embedded Type 1 fonts.
+linked to ACM's modern single-column template, providing PLoP-family precedent for the approach.
+
+Two adaptations in [the Academic template](paper/academic.tex) make the proceedings
+metadata work with the native `acmlarge` layout. The first selects the class's proceedings
+headers and folios because `\acmConference` alone leaves the journal footer enabled in
+`acmlarge`. The second replaces the publisher hard-coded in the reference citation with
+The Hillside Group. The supported `nonacm` option suppresses the Hillside ISBN, DOI, and
+retained-rights block. The build checks the resulting proceedings metadata, paper size, and fonts.
 
 The two outputs are `assets/pdfs/circle3-paper-author.pdf` and
 `assets/pdfs/circle3-paper-academic.pdf`. To build just one locally, run
