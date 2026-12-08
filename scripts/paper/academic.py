@@ -59,6 +59,18 @@ def section_markdown(section):
     return "\n\n".join(parts)
 
 
+def back_matter(sections):
+    parts = []
+    for section in sections:
+        label, anchor, body = section["label"], section["anchor"], section["body"]
+        if label == "Acknowledgements":
+            start = f"```{{=latex}}\n\\begin{{acks}}\n\\hypertarget{{{anchor}}}{{}}\n```"
+            parts.extend((start, body, "```{=latex}\n\\end{acks}\n```"))
+        else:
+            parts.append(f"# {label} {{#{anchor} .unnumbered}}\n\n{body}")
+    return "\n\n".join(parts)
+
+
 def manuscript(sections, intro, discussion, conclusion, back):
     main = [section_markdown(section) for section in sections if not section["is_appendix"]]
     appendix = [section_markdown(section) for section in sections if section["is_appendix"]]

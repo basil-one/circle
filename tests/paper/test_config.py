@@ -267,9 +267,7 @@ class PaperMarkdownAssemblyTests(unittest.TestCase):
             intro_label="Introduction",
             intro_anchor="shared",
             include_intro_in_toc=True,
-            back_matter_markdown="References text",
-            back_matter_label="References",
-            back_matter_anchor="references",
+            back_matter_markdown="# Acknowledgements\n\nThanks.\n\n# References\n\nReferences text",
             include_back_matter_in_toc=True,
             discussion_title="Discussion",
             discussion_anchor="discussion",
@@ -282,10 +280,14 @@ class PaperMarkdownAssemblyTests(unittest.TestCase):
         )
 
         anchors = [item["anchor"] for item in toc]
-        self.assertEqual(anchors, ["shared", "shared-2", "discussion", "conclusion", "references"])
+        self.assertEqual(
+            anchors,
+            ["shared", "shared-2", "discussion", "conclusion", "acknowledgements", "references"],
+        )
         self.assertLess(markdown.index("Introduction text"), markdown.index("Discussion text"))
         self.assertLess(markdown.index("Discussion text"), markdown.index("Conclusion text"))
-        self.assertLess(markdown.index("Conclusion text"), markdown.index("References text"))
+        self.assertLess(markdown.index("Conclusion text"), markdown.index("Thanks."))
+        self.assertLess(markdown.index("Thanks."), markdown.index("References text"))
 
 
 if __name__ == "__main__":

@@ -1,5 +1,6 @@
 import importlib
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -21,6 +22,30 @@ from pypdf.generic import (
 
 ROOT = Path(__file__).resolve().parents[2]
 links = importlib.import_module("scripts.paper.check_links")
+
+
+@unittest.skipUnless(os.environ.get("PAPER_AUTHOR_PDF_PATH"), "requires same-cycle Author PDF")
+class ActualAuthorLinksTests(unittest.TestCase):
+    def test_back_matter_toc_links_resolve_to_distinct_destinations(self):
+        label, toc, routes, site_url, _, anchors, _ = links.paper_expectations(
+            ROOT / "scripts/plop.paper.config.yaml"
+        )
+        inspection = links.PDFLinkInspection(
+            Path(os.environ["PAPER_AUTHOR_PDF_PATH"]), label, toc, routes, site_url, anchors
+        )
+        index = inspection.toc_start
+        self.assertGreaterEqual(index, 0)
+        inspection.scan_page(index, inspection.reader.pages[index])
+        for anchor, heading in (
+            ("acknowledgements", "Acknowledgements"),
+            ("references", "References"),
+        ):
+            page = inspection.reader.get_destination_page_number(inspection.named[anchor]) + 1
+            self.assertCountEqual(inspection.toc_labels.get(anchor, []), [heading, str(page)])
+        self.assertNotEqual(
+            inspection.named["acknowledgements"].dest_array,
+            inspection.named["references"].dest_array,
+        )
 
 
 class PaperLinkTests(unittest.TestCase):
@@ -273,6 +298,7 @@ class PaperLinkTests(unittest.TestCase):
         config_path.write_text(config)
         _, toc, *_ = links.paper_expectations(config_path)
         self.assertNotIn("abstract", toc)
+        self.assertNotIn("acknowledgements", toc)
         self.assertNotIn("references", toc)
         self.assertIn("intro-heading", toc)
 

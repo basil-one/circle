@@ -223,6 +223,20 @@ class ActualPaperTests(unittest.TestCase):
         )
         self.assertTrue(any("citations[0]" in error and "marker" in error for error in errors))
 
+    def test_actual_pdf_back_matter_order_and_first_page_contact(self):
+        pages = self.text.split("\f")
+        self.assertIn(self.builder.config["metadata"]["email"], pages[0])
+        body = "\n".join(pages[self.destinations["conclusion"] - 1 :])
+        headings = re.findall(
+            r"(?m)^[ \t]*(?:\d+[ \t]+)?(Conclusion)[ \t]*$"
+            r"|^[ \t]*(Acknowledgements|References)[ \t]*$"
+            r"|^[ \t]*(APPENDIX|A[ \t]+Leadership Lenses)[ \t]*$",
+            body,
+        )
+        ordered = [" ".join(next(title for title in match if title).split()) for match in headings]
+        appendix = "A Leadership Lenses" if self.options["shared_pages"] else "APPENDIX"
+        self.assertEqual(ordered, ["Conclusion", "Acknowledgements", "References", appendix])
+
     def test_author_paragraph_and_rating_prompt_keep_their_opening_groups(self):
         if self.options["shared_pages"]:
             self.skipTest("Author edition pagination")

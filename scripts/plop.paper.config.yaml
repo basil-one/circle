@@ -38,8 +38,7 @@ body:
   introduction_anchor: introduction
   introduction_file: content/plop.paper.introduction.md
   include_introduction_in_toc: true
-  back_matter_label: References and Acknowledgements
-  back_matter_anchor: references
+  # Level-one back-matter headings supply the Author TOC labels and destinations.
   back_matter_file: content/plop.paper.back-matter.md
   include_back_matter_in_toc: true
 
