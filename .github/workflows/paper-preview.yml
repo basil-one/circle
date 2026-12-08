@@ -16,19 +16,18 @@ jobs:
         uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - name: Build fresh Author and Academic PDFs
-        run: bash scripts/build-paper-pdf.sh --install-deps
-      - name: Upload PDF preview
+      - name: Build and validate discovery probes
+        run: bash research/pr86/hosted.sh "$RUNNER_TEMP/circle-tagging"
+      - name: Upload discovery PDFs and reports
+        if: always()
         id: upload
         uses: actions/upload-artifact@v7
         with:
-          name: circle3-paper-preview
-          path: |
-            assets/pdfs/circle3-paper-author.pdf
-            assets/pdfs/circle3-paper-academic.pdf
+          name: circle3-tagging-discovery
+          path: ${{ runner.temp }}/circle-tagging/results/
           if-no-files-found: error
           retention-days: 30
       - name: Link preview from workflow summary
         env:
           ARTIFACT_URL: ${{ steps.upload.outputs.artifact-url }}
-        run: echo "[Download both preview PDFs]($ARTIFACT_URL)" >> "$GITHUB_STEP_SUMMARY"
+        run: echo "[Download the discovery PDFs and validator reports]($ARTIFACT_URL)" >> "$GITHUB_STEP_SUMMARY"
