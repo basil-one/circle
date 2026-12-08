@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from scripts.paper import check_content as content
-from scripts.paper.academic import lens_markdown
+from scripts.paper.academic import lens_markdown, verify_proceedings_metadata
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -162,6 +162,24 @@ class PaperContentTests(unittest.TestCase):
             "Neutrality\n\n:   Openness.\n\n"
             "#### Another prompt\n\nA separate paragraph.",
         )
+
+    def test_academic_metadata_uses_the_rendered_affiliation(self):
+        first_page = (
+            "MICHAEL BASIL, Self, USA\n"
+            "Human-centered computing → Collaborative and social computing theory, concepts and paradigms\n"
+            "Michael Basil. 2027. Circle3. ACM, New York, NY, USA\n"
+            "PLoP 2026, October 19–22, 2026, Strathmere Country Retreat, Ottawa, Ontario, Canada\n"
+            "© 2027 Copyright held by the owner/author(s).\n"
+            "Hillside ISBN 978-1-941652-24-4\n"
+            "https://doi.org/10.64346/PLoP2026p05\n"
+        )
+        with patch(
+            "scripts.paper.academic.subprocess.check_output", return_value=first_page
+        ) as extract:
+            verify_proceedings_metadata(Path("candidate.pdf"))
+            extract.return_value = first_page.replace("Self, USA", "Self")
+            with self.assertRaisesRegex(ValueError, "Self, USA"):
+                verify_proceedings_metadata(Path("candidate.pdf"))
 
 
 @unittest.skipUnless(os.environ.get("PAPER_PDF_PATH"), "requires same-cycle generated PDF")
