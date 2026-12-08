@@ -1,0 +1,6 @@
+artifact	sha256	source
+official Corneli et al. PLoP 2025 proceedings (published 2026)	01f8724c3b32e2192c5d163ad78d0b73bf03ef4aa4c022bb0353fc542dd65708	https://plopcon.org/proceedings/plop/2025/papers/24-corneli.pdf
+Academic baseline at 3f647ad	a89728bcc5818425e51da5ff1f0e2b7d49d4cc3f15b36753a405101da11ba8bd	https://raw.githubusercontent.com/basil-one/circle/bc901c7020e886daa98d2453710af031b92bac77/scholarship/circle3-paper-academic.pdf
+Author baseline at 3f647ad	cc67f7ff328658a2e0b2713a95112e9dc98942f301e7ae0d153534e1b83e180a	https://raw.githubusercontent.com/basil-one/circle/bc901c7020e886daa98d2453710af031b92bac77/scholarship/circle3-paper-author.pdf
+Circle3 academic tagging probe	53b22881b08084e50276dd0b991c7290601c3bb3f5e995e7961fed94dfc8d0e0	circle3-academic-tagging-probe.pdf
+Circle3 author tagging probe	e85aad3491048029076c7a9bea6560ae8d5183ebdcc89920b6380075c0f16e20	circle3-author-tagging-probe.pdf
