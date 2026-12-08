@@ -56,11 +56,11 @@ stage=manuscript-export
 curl -fsSL --retry 3 'https://drive.google.com/uc?export=download&id=1ls79MMzcZ3EULI17f96lzDiTT3WzuPjS' \
   -o "$study/source/HillsidePatch-doi.tex"
 python3 "$kit/export_tex.py" "$repo" "$study/source"
-for spec in 'author anchors' 'academic clean-metadata'; do
+for spec in 'academic type1-aside'; do
   read -r edition variant <<<"$spec"
   stage="$edition-build"
-  bash "$kit/build.sh" "$repo" "$study" "$edition" ua-2 "$variant"
-  from="$study/experiments/$edition-ua-2-$variant"
+  CIRCLE_PROBE_ENGINE=pdflatex bash "$kit/build.sh" "$repo" "$study" "$edition" ua-2 "$variant"
+  from="$study/experiments/$edition-ua-2-$variant-pdftex"
   pdf="$study/results/circle3-$edition-tagging-probe.pdf"
   cp "$from/paper.pdf" "$pdf"
   cp "$from/build.log" "$study/results/$edition-tex.log"
@@ -75,5 +75,10 @@ assert validation["compliant"], validation["statement"]
 print(f'{validation["profileName"]}: {validation["details"]["failedRules"]} failed rules')
 PY
   pdffonts "$pdf" >"$study/results/$edition-fonts.txt"
+  stage="$edition-type1-and-structure"
+  python3 -m venv "$study/verify-venv"
+  "$study/verify-venv/bin/pip" install pikepdf==10.18.4
+  "$study/verify-venv/bin/python" "$kit/check_tagged_type1.py" "$pdf" >"$study/results/$edition-structure.txt"
+  cat "$study/results/$edition-structure.txt"
 done
 sha256sum "$study/results/"*.pdf

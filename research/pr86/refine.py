@@ -5,6 +5,9 @@ import sys
 from pathlib import Path
 
 edition, variant, filename = sys.argv[1:]
+experiment = variant
+if variant.startswith("type1-"):
+    variant = "clean-metadata"
 path = Path(filename)
 source = path.read_text()
 
@@ -39,7 +42,79 @@ def academic(text):
         subject = classification.replace("~", " / ", 1)
         text = text.replace(r"\maketitle" + "\n",
                             r"\maketitle" + "\n"
-                            + rf"\hypersetup{{pdfsubject={{{subject}}}}}" + "\n", 1)
+                            + rf"\hypersetup{{pdfsubject={{{{{subject}}}}}}}" + "\n", 1)
+    if experiment.startswith("type1-"):
+        # Only the drawn separators are decoration; the note and rights remain tagged.
+        rules = r"""
+\AddToHook{cmd/footnoterule/before}{\tagmcbegin{artifact=layout}}
+\AddToHook{cmd/footnoterule/after}{\tagmcend}
+\AddToHook{cmd/copyrightpermissionfootnoterule/before}{\tagmcbegin{artifact=layout}}
+\AddToHook{cmd/copyrightpermissionfootnoterule/after}{\tagmcend}
+"""
+        text = text.replace(r"\begin{document}", rules + r"\begin{document}", 1)
+    if experiment in {"type1-heading", "type1-topmatter", "type1-roles", "type1-structure", "type1-aside"}:
+        number_style = r"""
+\AddToHook{cmd/ParseLaTeXeHeading/before}{%
+  \IfInstanceExistsT{heading}{subsubsection-@startsection}{%
+    \EditInstance{heading}{subsubsection-@startsection}{number-decls=\upshape}}}
+"""
+        text = text.replace(r"\begin{document}", number_style + r"\begin{document}", 1)
+    if experiment in {"type1-topmatter", "type1-roles", "type1-structure", "type1-aside"}:
+        # This class command delivers an already-tagged box. Do not begin an
+        # extra paragraph that wraps its marked-content sequences.
+        box = r"""
+\AddToHook{cmd/@printtopmatter/before}{\tagpdfparaOff}
+\AddToHook{cmd/@printtopmatter/after}{\tagpdfparaOn}
+"""
+        text = text.replace(r"\begin{document}", box + r"\begin{document}", 1)
+    if experiment == "type1-roles":
+        # Tag title text when rendering it, independently of its XMP and
+        # citation use. Wrap the abstract without adding a visible heading.
+        roles = r"""
+\NewDocumentCommand{\CircleTitle}{m}{%
+  \texorpdfstring{\tagpdfparaOff\tagstructbegin{tag=Title}%
+    \tagmcbegin{}\leavevmode#1\par\tagmcend\tagstructend\tagpdfparaOn}{#1}}
+\AddToHook{cmd/@mkabstract/before}{\tagstructbegin{tag=Sect,title={Abstract}}}
+\AddToHook{cmd/@mkabstract/after}{\tagstructend}
+"""
+        # The class copies the title variable into the publisher citation, so
+        # enable the semantic title macro only during actual title-box assembly.
+        roles += r"""
+\makeatletter
+\NewCommandCopy{\CirclePlainTitle}\@title
+\AddToHook{cmd/@mktitle/before}{\let\@title\CircleTaggedTitle}
+\AddToHook{cmd/@mktitle/after}{\let\@title\CirclePlainTitle}
+\newcommand\CircleTaggedTitle{\CircleTitle{\CirclePlainTitle}}
+\makeatother
+"""
+        text = text.replace(r"\begin{document}", roles + r"\begin{document}", 1)
+    if experiment in {"type1-structure", "type1-aside"}:
+        structure = r"""
+\makeatletter
+\newcommand\CircleTypesetTitle[1]{%
+  \begingroup\tagpdfparaOff
+    \tagstructbegin{tag=Title}\tagmcbegin{}\noindent#1\par
+    \tagmcend\tagstructend
+  \endgroup}
+\patchcmd{\@mktitle@i}{\@titlefont\noindent\@title\@translatedtitle}
+  {\@titlefont\CircleTypesetTitle{\@title\@translatedtitle}}
+  {}{\PackageError{circle-probe}{Cannot locate native ACM title text}{}}
+\makeatother
+\AddToHook{cmd/@mkabstract/before}{\tagstructbegin{tag=Sect,title={Abstract}}}
+\AddToHook{cmd/@mkabstract/after}{\tagstructend}
+"""
+        text = text.replace(r"\begin{document}", structure + r"\begin{document}", 1)
+    if experiment == "type1-aside":
+        aside = r"""
+\NewCommandCopy{\CircleCopyrightText}{\footnotetextcopyrightpermission}
+\RenewDocumentCommand{\footnotetextcopyrightpermission}{+m}{%
+  \tagstructbegin{tag=Aside,title={Proceedings rights},stash,label=circle-proceedings-rights}%
+  \CircleCopyrightText{#1}%
+  \tagstructend}
+"""
+        text = text.replace(r"\begin{document}", aside + r"\begin{document}", 1)
+        text = text.replace(r"\maketitle" + "\n",
+                            r"\maketitle" + "\n" + r"\tagstructuse{circle-proceedings-rights}" + "\n", 1)
     if variant == "native-title":
         # Controlled probe only. Load the exact patch but preserve the current
         # class's accessible title implementation. Compare visible branding.
