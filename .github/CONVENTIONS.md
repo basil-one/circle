@@ -15,7 +15,7 @@ Use workflow filenames as capability IDs. A workflow with one substantive job us
 
 Production helpers live under `scripts/{common,site,paper,orchestration}/`; automated tests live under matching `tests/` domains. Browser test support stays under `tests/site/browser/`, while production route discovery and matrices live in `scripts/site/`. Shared link safety rules live in `scripts/common/`.
 
-Paper source content, configuration, and template live under `scripts/`. The shared Paper workflows and local development use `scripts/build-paper-pdf.sh` and `scripts/build-pdf.py`. Paper link dependency pins live at `scripts/paper/requirements-links.txt`.
+Paper source content, configuration, and template live under `scripts/`. The shared Paper workflows and local development use `scripts/build-paper-pdf.sh` and `scripts/build-pdf.py`. The root PDF builder follows Paper's dependency boundaries. Paper link dependency pins live at `scripts/paper/requirements-links.txt`.
 
 ## Workflow conventions
 
