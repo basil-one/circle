@@ -101,9 +101,14 @@ class CopyrightNoticeConfigTests(unittest.TestCase):
             temporary = Path(directory)
             fake_bin = temporary / "bin"
             fake_bin.mkdir()
-            for command in ("pandoc", "xelatex"):
+            for command in ("pandoc", "xelatex", "latexmk", "bibtex"):
                 executable = fake_bin / command
                 output = (
+                    'if [ "$2" = bibtex ]; then\n'
+                    '  printf \'%s\\n\' \'[{"id":"manns-rising-2005"},'
+                    '{"id":"snowden-boone-2007"},{"id":"whitelaw-2020"}]\'\n'
+                    "  exit 0\n"
+                    "fi\n"
                     "printf '%s\\n' 'deliberate generation failure' >&2\n"
                     if command == "pandoc"
                     else ""
