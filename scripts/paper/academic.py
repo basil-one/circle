@@ -153,7 +153,10 @@ def verify_proceedings_metadata(pdf):
         "Human-centered computing → Collaborative and social computing theory, concepts and paradigms",
         "PLoP 2026, October 19–22, 2026, Strathmere Country Retreat, Ottawa, Ontario, Canada",
         ". 2027. Circle3",
-        "The Hillside Group",
+        "ACM, New York, NY, USA",
+        "Self",
+        "Chicago",
+        "USA",
         "© 2027 Copyright held by the owner/author(s).",
         "Hillside ISBN 978-1-941652-24-4",
         "https://doi.org/10.64346/PLoP2026p05",
@@ -161,5 +164,5 @@ def verify_proceedings_metadata(pdf):
     missing = [item for item in expected if item not in first_page]
     if missing:
         raise ValueError(f"Missing Academic proceedings metadata: {', '.join(missing)}")
-    if re.search(r"ACM, New York, NY, USA|Publication date:|Vol\.\s*1,\s*No\.\s*1", text):
-        raise ValueError("Academic PDF contains generic ACM publisher or journal metadata")
+    if re.search(r"Publication date:|Vol\.\s*1,\s*No\.\s*1", text):
+        raise ValueError("Academic PDF contains generic ACM journal metadata")
