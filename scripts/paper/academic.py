@@ -29,6 +29,12 @@ def anchored_heading(markdown, anchor, shift=0):
 
 def lens_markdown(body):
     """Translate standalone exercise labels into Pandoc definition lists."""
+    # Keep adjacent run-in headings with their opening text.
+    body = re.sub(
+        r"(?m)^### [^\n]+\n\n(?=#### )",
+        lambda heading: r"\Needspace{4\baselineskip}" + "\n\n" + heading[0],
+        body,
+    )
     labels = re.compile(r"(?m)^\*\*([^*\n]+)\*\*\n\n(?=\S)(?!\*\*[^*\n]+\*\*$)")
     parts = []
     for block in re.split(r"(?m)(?=^#{2,4} )", body):
@@ -64,7 +70,7 @@ def back_matter(sections):
     for section in sections:
         label, anchor, body = section["label"], section["anchor"], section["body"]
         if label == "Acknowledgements":
-            start = f"```{{=latex}}\n\\begin{{acks}}\n\\hypertarget{{{anchor}}}{{}}\n```"
+            start = f"```{{=latex}}\n\\begin{{acks}}\n\\label{{{anchor}}}\n```"
             parts.extend((start, body, "```{=latex}\n\\end{acks}\n```"))
         else:
             parts.append(f"# {label} {{#{anchor} .unnumbered}}\n\n{body}")
