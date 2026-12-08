@@ -9,15 +9,18 @@
 % In acmlarge, acmConference sets the citation and rights metadata but leaves
 % the journal footer enabled. Select the class's proceedings heads and folios.
 \@ACM@journal@bibstrip@or@togfalse
-% acmart hard-codes the proceedings publisher. nonacm also suppresses the
-% Hillside ISBN, DOI, and retained-rights block.
-\patchcmd{\@mkbibcitation}{ACM, New York, NY, USA}{The Hillside Group}{}{\PackageError{circle3}{Could not set the proceedings publisher}{Check the acmart version.}}
 \makeatother
 
 % Leave room for the complete venue in the proceedings running head.
 \title[Circle3]{$title$}
 \author{$author$}
 \email{$email$}
+\affiliation{%
+  \institution{Self}
+  \city{Chicago}
+  \state{Illinois}
+  \country{USA}
+}
 \keywords{$keywords$}
 \ccsdesc[500]{Human-centered computing~Collaborative and social computing theory, concepts and paradigms}
 \copyrightyear{2027}
