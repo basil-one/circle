@@ -29,12 +29,14 @@ layout with embedded Type 1 fonts.
 [SugarLoaf PLoP 2022](https://www.plopcon.org/pastplops/2022/index.php?nav=sl-ploppaperscfp)
 linked to ACM's modern single-column template, providing PLoP-family precedent for the approach.
 
-Two adaptations in [the Academic template](paper/academic.tex) make the proceedings
-metadata work with the native `acmlarge` layout. The first selects the class's proceedings
-headers and folios because `\acmConference` alone leaves the journal footer enabled in
-`acmlarge`. The second replaces the publisher hard-coded in the reference citation with
-The Hillside Group. The supported `nonacm` option suppresses the Hillside ISBN, DOI, and
-retained-rights block. The build checks the resulting proceedings metadata, paper size, and fonts.
+The Academic template keeps one necessary internal adjustment: `acmlarge` leaves a
+journal footer enabled even when `\acmConference` supplies conference metadata, so the
+build selects the native proceedings headers and folios. Controlled tests in PR #86
+showed the journal footer returning without this switch. The citation publisher remains
+the unmodified ACM default, consistent with published PLoP examples; Hillside's
+prescribed ISBN, DOI, and retained-rights notice stay unchanged. The ACM affiliation
+uses `Self`, Chicago, Illinois, USA, without asserting an institutional employer.
+The build checks the proceedings metadata, US Letter paper size, and Type 1 fonts.
 
 The two outputs are `assets/pdfs/circle3-paper-author.pdf` and
 `assets/pdfs/circle3-paper-academic.pdf`. To build just one locally, run
