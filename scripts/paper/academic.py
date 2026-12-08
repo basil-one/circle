@@ -154,9 +154,8 @@ def verify_proceedings_metadata(pdf):
         "PLoP 2026, October 19–22, 2026, Strathmere Country Retreat, Ottawa, Ontario, Canada",
         ". 2027. Circle3",
         "ACM, New York, NY, USA",
-        "Self",
-        "Chicago",
-        "USA",
+        # acmlarge prints the institution and country. City and state remain in the source.
+        ", Self, USA",
         "© 2027 Copyright held by the owner/author(s).",
         "Hillside ISBN 978-1-941652-24-4",
         "https://doi.org/10.64346/PLoP2026p05",
