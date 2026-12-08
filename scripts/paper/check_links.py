@@ -40,7 +40,7 @@ def paper_expectations(config: Path):
     framing = data["framing"]
     abstract_label, abstract, include_abstract = builder._get_framing_abstract_toc_settings()
     intro_text, intro_label, intro_anchor, include_intro = builder._get_body_intro()
-    back_text, back_label, back_anchor, include_back = builder._get_body_back_matter()
+    back_text, include_back = builder._get_body_back_matter()
     discussion_title, discussion_anchor = builder._get_discussion_meta()
     conclusion_title, conclusion_anchor = builder._get_conclusion_meta()
     (
@@ -48,7 +48,7 @@ def paper_expectations(config: Path):
         intro_anchor,
         discussion_anchor,
         conclusion_anchor,
-        back_anchor,
+        back_sections,
         core,
         appendix,
         routes,
@@ -60,7 +60,6 @@ def paper_expectations(config: Path):
         discussion_anchor,
         conclusion_anchor,
         back_text,
-        back_anchor,
     )
     toc = {abstract: abstract_label} if include_abstract and abstract_label and abstract else {}
     if intro_text.strip() and include_intro and intro_label:
@@ -74,10 +73,8 @@ def paper_expectations(config: Path):
             discussion_anchor,
             conclusion_title,
             conclusion_anchor,
-            back_text.strip(),
+            back_sections,
             include_back,
-            back_label,
-            back_anchor,
         )
     )
     anchors = {section["anchor"] for section in sections}
@@ -85,8 +82,7 @@ def paper_expectations(config: Path):
     anchors.update((abstract, discussion_anchor, conclusion_anchor))
     if intro_text.strip():
         anchors.add(intro_anchor)
-    if back_text.strip():
-        anchors.add(back_anchor)
+    anchors.update(section["anchor"] for section in back_sections)
     source_links = _source_expectations(builder, sections, routes)
     return (
         framing["toc_label"],

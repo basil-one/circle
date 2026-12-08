@@ -1,9 +1,3 @@
-# References
-
-1. Mary Lynn Manns and Linda Rising. 2005. *Fearless Change: Patterns for Introducing New Ideas*. Addison-Wesley Professional, Boston, MA.
-2. David J. Snowden and Mary E. Boone. 2007. A Leader's Framework for Decision Making. *Harvard Business Review* 85, 11 (2007), 68–76, 149.
-3. Ginny Whitelaw. 2020. *Resonate: Zen and the Way of Making a Difference*. Koehler Books, Virginia Beach, VA.
-
 # Acknowledgements
 
 - **PLoP 2026 Shepherding and Writers' Workshop:** Thanks to Sae Adachi for shepherding this paper, to Ava Vranic for moderating the PLoP 2026 Group 2 (Pine) Writers' Workshop, and to Ted M. Young, Mary Tedeschi, Mary Lynn Manns, Ceci Fernandes, and Mircea Lungu for their thoughtful questions, perspectives, and feedback.
@@ -16,3 +10,9 @@
     - <https://zenleader.global>
   - Aikido training at Tenshinkan Dojo at the Japanese Culture Center in Chicago has been an embodied practice influence on the author's integrative facilitation stance, particularly in working with tension, maintaining center, and meeting energy without simply opposing it.
     - <https://japaneseculturecenter.com/classes/aikido>
+
+# References
+
+1. Mary Lynn Manns and Linda Rising. 2005. *Fearless Change: Patterns for Introducing New Ideas*. Addison-Wesley Professional, Boston, MA.
+2. David J. Snowden and Mary E. Boone. 2007. A Leader's Framework for Decision Making. *Harvard Business Review* 85, 11 (2007), 68–76, 149.
+3. Ginny Whitelaw. 2020. *Resonate: Zen and the Way of Making a Difference*. Koehler Books, Virginia Beach, VA.

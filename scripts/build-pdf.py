@@ -447,8 +447,7 @@ class CirclePDFBuilder:
 
         return intro_markdown, intro_label, intro_anchor, include_in_toc
 
-    def _get_body_back_matter(self) -> Tuple[str, str, str, bool]:
-        """Return (back_matter_markdown, back_matter_label, back_matter_anchor, include_in_toc)."""
+    def _get_body_back_matter(self) -> Tuple[str, bool]:
         body = self.config.get("body")
         if not isinstance(body, dict):
             raise ValueError("Config section 'body' must be a mapping/object")
@@ -456,13 +455,8 @@ class CirclePDFBuilder:
         back_matter_markdown = self._get_markdown_content(
             body, inline_key="back_matter", file_key="back_matter_file"
         )
-        back_matter_label = self._require_dict_str(body, "back_matter_label", context="body")
-        raw_anchor = self._require_dict_str(body, "back_matter_anchor", context="body")
-        back_matter_anchor = self._latex_id(raw_anchor, default="references")
-
         include_in_toc = self._require_dict_bool(body, "include_back_matter_in_toc", context="body")
-
-        return back_matter_markdown, back_matter_label, back_matter_anchor, include_in_toc
+        return back_matter_markdown, include_in_toc
 
     def _check_dependencies(self) -> bool:
         """Check required external system dependencies."""
@@ -999,6 +993,7 @@ class CirclePDFBuilder:
                 continue
 
             safe_label = self._escape_latex_text(label)
+            page_reference = rf"\pageref{{{anchor}}}"
 
             if kind == "section":
                 rendered_label = rf"\textbf{{{safe_label}}}"
@@ -1008,10 +1003,11 @@ class CirclePDFBuilder:
                 rendered_label = rf"\textbf{{{safe_label}}}"
             elif kind == "backmatter":
                 rendered_label = safe_label
+                page_reference = rf"\hyperlink{{{anchor}}}{{\pageref*{{{anchor}}}}}"
             else:
                 rendered_label = safe_label
 
-            lines.append(rf"\hyperlink{{{anchor}}}{{{rendered_label}}} & \pageref{{{anchor}}}\\")
+            lines.append(rf"\hyperlink{{{anchor}}}{{{rendered_label}}} & {page_reference}\\")
 
         lines.extend(
             [
@@ -1280,12 +1276,17 @@ class CirclePDFBuilder:
     def _append_pdf_back_matter(
         self,
         chunks: List[str],
-        markdown: str,
-        anchor: str,
+        sections: List[Dict[str, str]],
         permalink_to_anchor: Dict[str, str],
     ) -> None:
-        chunks.append(self._latex_hypertarget_block(anchor, prepend_page_break=True))
-        self._append_pdf_markdown(chunks, markdown, permalink_to_anchor)
+        chunks.append("```{=latex}\n\\newpage\n```")
+        for section in sections:
+            label = self._escape_latex_text(section["label"])
+            anchor = section["anchor"]
+            # Place the target with the heading, after the template's page-break guard.
+            heading = rf"\section[{label}]{{\phantomsection\hypertarget{{{anchor}}}{{}}{label}}}"
+            chunks.append(f"```{{=latex}}\n{heading}\\label{{{anchor}}}\n```")
+            self._append_pdf_markdown(chunks, section["body"], permalink_to_anchor)
 
     def _build_pdf_toc(
         self,
@@ -1295,10 +1296,8 @@ class CirclePDFBuilder:
         discussion_anchor: str,
         conclusion_title: str,
         conclusion_anchor: str,
-        back_matter_markdown: str,
+        back_matter_sections: List[Dict[str, str]],
         include_back_matter_in_toc: bool,
-        back_matter_label: str,
-        back_matter_anchor: str,
     ) -> List[Dict[str, str]]:
         toc_items = list(toc_core_items)
         if discussion_title:
@@ -1309,12 +1308,30 @@ class CirclePDFBuilder:
             toc_items.append(
                 {"kind": "section", "label": conclusion_title, "anchor": conclusion_anchor}
             )
-        if back_matter_markdown and include_back_matter_in_toc and back_matter_label:
-            toc_items.append(
-                {"kind": "backmatter", "label": back_matter_label, "anchor": back_matter_anchor}
+        if include_back_matter_in_toc:
+            toc_items.extend(
+                {"kind": "backmatter", "label": section["label"], "anchor": section["anchor"]}
+                for section in back_matter_sections
             )
         toc_items.extend(toc_appendix_items)
         return toc_items
+
+    def _plan_back_matter(self, markdown, used_anchors):
+        if not markdown.strip():
+            return []
+        preamble, *sections = re.split(r"(?m)^#[ \t]+([^\n]+)\n", markdown.strip())
+        if preamble.strip() or not sections:
+            raise ValueError("Back matter must start with a level-one Markdown heading")
+        return [
+            {
+                "label": label.strip(),
+                "anchor": self._reserve_pdf_anchor(
+                    self._latex_id(label.lower(), default="backmatter"), used_anchors
+                ),
+                "body": body.strip(),
+            }
+            for label, body in zip(sections[::2], sections[1::2], strict=True)
+        ]
 
     def _plan_paper_content(
         self,
@@ -1325,7 +1342,6 @@ class CirclePDFBuilder:
         discussion_anchor,
         conclusion_anchor,
         back_matter_markdown,
-        back_matter_anchor,
     ):
         used_anchors = {self._latex_id(str(abstract_anchor).strip(), default="abstract")}
         intro_anchor = str(intro_anchor).strip()
@@ -1345,16 +1361,13 @@ class CirclePDFBuilder:
         conclusion_anchor = self._reserve_pdf_anchor(
             self._latex_id(str(conclusion_anchor).strip(), default="conclusion"), used_anchors
         )
-        if textwrap.dedent(back_matter_markdown).strip():
-            back_matter_anchor = self._reserve_pdf_anchor(
-                str(back_matter_anchor).strip(), used_anchors
-            )
+        back_matter_sections = self._plan_back_matter(back_matter_markdown, used_anchors)
         return (
             sections,
             intro_anchor,
             discussion_anchor,
             conclusion_anchor,
-            back_matter_anchor,
+            back_matter_sections,
             toc_core_items,
             toc_appendix_items,
             permalink_to_anchor,
@@ -1372,8 +1385,6 @@ class CirclePDFBuilder:
         intro_anchor: str,
         include_intro_in_toc: bool,
         back_matter_markdown: str,
-        back_matter_label: str,
-        back_matter_anchor: str,
         include_back_matter_in_toc: bool,
         discussion_title: str,
         discussion_anchor: str,
@@ -1407,8 +1418,6 @@ class CirclePDFBuilder:
         intro_anchor = str(intro_anchor).strip()
 
         back_matter_markdown = textwrap.dedent(back_matter_markdown).strip()
-        back_matter_label = str(back_matter_label).strip()
-        back_matter_anchor = str(back_matter_anchor).strip()
         discussion_title = str(discussion_title).strip()
         discussion_anchor = self._latex_id(str(discussion_anchor).strip(), default="discussion")
         discussion_image = str(discussion_image).strip()
@@ -1423,7 +1432,7 @@ class CirclePDFBuilder:
             intro_anchor,
             discussion_anchor,
             conclusion_anchor,
-            back_matter_anchor,
+            back_matter_sections,
             toc_core_items,
             toc_appendix_items,
             permalink_to_anchor,
@@ -1435,17 +1444,16 @@ class CirclePDFBuilder:
             discussion_anchor,
             conclusion_anchor,
             back_matter_markdown,
-            back_matter_anchor,
         )
         if self.edition == "academic":
-            from paper.academic import anchored_heading, manuscript
+            from paper.academic import anchored_heading, back_matter, manuscript
 
             body = manuscript(
                 planned_sections,
                 anchored_heading(intro_markdown, intro_anchor, -1),
                 anchored_heading(discussion_main_markdown, discussion_anchor, -1),
                 anchored_heading(conclusion_main_markdown, conclusion_anchor, -1),
-                anchored_heading(back_matter_markdown, back_matter_anchor),
+                back_matter(back_matter_sections),
             )
             return self._clean_pdf_markdown(body, permalink_to_anchor), []
 
@@ -1464,10 +1472,8 @@ class CirclePDFBuilder:
                 discussion_anchor,
                 conclusion_title,
                 conclusion_anchor,
-                back_matter_markdown,
+                back_matter_sections,
                 include_back_matter_in_toc,
-                back_matter_label,
-                back_matter_anchor,
             )
         )
 
@@ -1492,17 +1498,14 @@ class CirclePDFBuilder:
             chunks, discussion_main_markdown, permalink_to_anchor
         )
 
-        # Conclusion sits in the core content flow, before references.
+        # Conclusion sits in the core content flow, before back matter.
         self._append_pdf_anchor(chunks, conclusion_image, conclusion_anchor, page_break_needed)
         self._append_pdf_markdown(chunks, conclusion_main_markdown, permalink_to_anchor)
 
         page_break_needed = True
 
-        if back_matter_markdown:
-            self._append_pdf_back_matter(
-                chunks, back_matter_markdown, back_matter_anchor, permalink_to_anchor
-            )
-            page_break_needed = True
+        if back_matter_sections:
+            self._append_pdf_back_matter(chunks, back_matter_sections, permalink_to_anchor)
 
         # Render appendix sections after conclusion and back matter (if any).
         self._render_pdf_appendix(chunks, appendix_sections, permalink_to_anchor, page_break_needed)
@@ -1787,12 +1790,7 @@ class CirclePDFBuilder:
                 self._get_framing_abstract_toc_settings()
             )
             intro_markdown, intro_label, intro_anchor, include_intro_in_toc = self._get_body_intro()
-            (
-                back_matter_markdown,
-                back_matter_label,
-                back_matter_anchor,
-                include_back_matter_in_toc,
-            ) = self._get_body_back_matter()
+            back_matter_markdown, include_back_matter_in_toc = self._get_body_back_matter()
             conclusion = self.config.get("conclusion")
             if not isinstance(conclusion, dict):
                 raise ValueError("Config section 'conclusion' must be a mapping/object")
@@ -1825,8 +1823,6 @@ class CirclePDFBuilder:
                 intro_anchor=intro_anchor,
                 include_intro_in_toc=include_intro_in_toc,
                 back_matter_markdown=back_matter_markdown,
-                back_matter_label=back_matter_label,
-                back_matter_anchor=back_matter_anchor,
                 include_back_matter_in_toc=include_back_matter_in_toc,
                 discussion_title=discussion_title,
                 discussion_anchor=discussion_anchor,

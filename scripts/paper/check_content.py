@@ -50,10 +50,10 @@ def plan(builder):
     config = builder.config
     _, abstract_anchor, _ = builder._get_framing_abstract_toc_settings()
     intro, _, intro_anchor, _ = builder._get_body_intro()
-    back, _, back_anchor, _ = builder._get_body_back_matter()
+    back, _ = builder._get_body_back_matter()
     _, discussion_anchor = builder._get_discussion_meta()
     _, conclusion_anchor = builder._get_conclusion_meta()
-    sections, intro_anchor, discussion_anchor, conclusion_anchor, back_anchor, *_ = (
+    sections, intro_anchor, discussion_anchor, conclusion_anchor, back_sections, *_ = (
         builder._plan_paper_content(
             builder._get_pattern_sections(),
             abstract_anchor,
@@ -62,7 +62,6 @@ def plan(builder):
             discussion_anchor,
             conclusion_anchor,
             back,
-            back_anchor,
         )
     )
     abstract = builder._get_markdown_content(
@@ -79,8 +78,9 @@ def plan(builder):
             config[key], inline_key="main_text", file_key="main_text_file"
         )
         blocks.append((key, anchor, markdown))
-    if back.strip():
-        blocks.append(("back matter", back_anchor, back))
+    blocks.extend(
+        (section["label"], section["anchor"], section["body"]) for section in back_sections
+    )
     for section in sections:
         if section["is_appendix"]:
             blocks.extend((p["file"], p["anchor"], p["body"]) for p in section["patterns"])
@@ -227,9 +227,9 @@ def check_content(builder, pdf_text, destinations, incomplete=None, *, shared_pa
     scopes = block_text(blocks, pages, destinations, shared_pages=shared_pages)
     errors = source_errors(blocks, scopes)
     errors.extend(citation_errors(builder, sections, scopes, back, incomplete))
-    back_anchor = next((anchor for label, anchor, _ in blocks if label == "back matter"), None)
+    references_anchor = next((anchor for label, anchor, _ in blocks if label == "References"), None)
     if (
-        back_anchor
+        references_anchor
         and not incomplete
         and any(
             re.fullmatch(r"\[\d+\]", rule["annotation"])
@@ -237,8 +237,9 @@ def check_content(builder, pdf_text, destinations, incomplete=None, *, shared_pa
         )
     ):
         for number, entry in reference_entries(back).items():
-            pdf_reference = re.search(rf"(?m)^\s*{re.escape(number)}\.\s+", scopes[back_anchor][2])
-            following = scopes[back_anchor][2][pdf_reference.end() :] if pdf_reference else ""
+            reference_text = scopes[references_anchor][2]
+            pdf_reference = re.search(rf"(?m)^\s*{re.escape(number)}\.\s+", reference_text)
+            following = reference_text[pdf_reference.end() :] if pdf_reference else ""
             if not compact(following).startswith(compact(entry)[:50]):
                 errors.append(
                     f"back matter: reference {number} number or source evidence missing; regenerate PDF"

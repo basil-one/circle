@@ -41,6 +41,8 @@ jobs:
       - name: Test PDF link auditor
         id: tests
         if: ${{ always() && steps.build.outcome == 'success' && steps.tools.outcome == 'success' }}
+        env:
+          PAPER_AUTHOR_PDF_PATH: assets/pdfs/circle3-paper-author.pdf
         run: '"$RUNNER_TEMP/paper-links-venv/bin/python" -m unittest discover -s tests/paper -p test_links.py -v'
       - name: Upload link audit evidence
         id: upload
