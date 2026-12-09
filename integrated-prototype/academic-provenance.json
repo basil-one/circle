@@ -1,0 +1,53 @@
+{
+  "source_commit": "ff561adddabf6877ed1e0971fef5bf89fadf5023",
+  "dirty": false,
+  "tex_live_snapshot": "2026-12-08",
+  "pandoc": "pandoc 3.1.11.1",
+  "validator": "veraPDF 1.30.4",
+  "edition": "academic",
+  "engine": "pdfTeX 3.141592653-2.6-1.40.29 (TeX Live 2026)",
+  "filename": "5-basil.pdf",
+  "sha256": "5c860338d44fec5aa0cbb8b618d1c66b4a1cb678450cc4c30a8ba4ace88baa4c",
+  "inspection": {
+    "pages": 20,
+    "fonts": 10,
+    "roles": {
+      "/Document": 1,
+      "/semantic-para": 530,
+      "/text-block": 471,
+      "/text-parbox": 1,
+      "/Title": 1,
+      "/footnotemark": 1,
+      "/Link": 37,
+      "/text-fragment": 2,
+      "/footnote": 1,
+      "/footnotelabel": 1,
+      "/Sect": 1,
+      "/Formula": 11,
+      "/Aside": 1,
+      "/section": 7,
+      "/section-heading": 7,
+      "/heading-number": 60,
+      "/subsection": 9,
+      "/subsection-heading": 9,
+      "/enumerate": 1,
+      "/item": 188,
+      "/itemlabel": 188,
+      "/itembody": 188,
+      "/itemize": 53,
+      "/Em": 71,
+      "/subsubsection": 46,
+      "/subsubsection-heading": 46,
+      "/paragraph": 65,
+      "/paragraph-heading": 65,
+      "/Reference": 6,
+      "/list": 1,
+      "/description": 5
+    },
+    "paint_and_links": {
+      "real": 15877,
+      "artifact": 479,
+      "links": 40
+    }
+  }
+}

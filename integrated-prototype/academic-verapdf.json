@@ -1,0 +1,63 @@
+{"report":{"buildInformation":{"releaseDetails":[{
+  "id" : "core",
+  "version" : "1.30.4",
+  "buildDate" : 1794229680000
+},{
+  "id" : "validation-model",
+  "version" : "1.30.4",
+  "buildDate" : 1794229860000
+},{
+  "id" : "apps",
+  "version" : "1.30.4",
+  "buildDate" : 1794231600000
+}]},"jobs":[{"itemDetails":{
+  "name" : "/home/runner/work/circle/circle/assets/pdfs/circle-paper-7tnb2vxn/5-basil.pdf",
+  "size" : 640116
+},"validationResult":[ {
+  "details" : {
+    "passedRules" : 1728,
+    "failedRules" : 0,
+    "passedChecks" : 190587,
+    "failedChecks" : 0,
+    "ruleSummaries" : [ ]
+  },
+  "jobEndStatus" : "normal",
+  "profileName" : "PDF/UA-2 + Tagged PDF validation profile",
+  "statement" : "PDF file is compliant with Validation Profile requirements.",
+  "compliant" : true
+} ],"processingTime":{
+  "start" : 1796809582758,
+  "finish" : 1796809585458,
+  "duration" : "00:00:02.700",
+  "difference" : 2700
+}}],"batchSummary":{
+  "duration" : {
+    "start" : 1796809582657,
+    "finish" : 1796809585486,
+    "duration" : "00:00:02.829",
+    "difference" : 2829
+  },
+  "totalJobs" : 1,
+  "outOfMemory" : 0,
+  "veraExceptions" : 0,
+  "failedEncryptedJobs" : 0,
+  "failedParsingJobs" : 0,
+  "validationSummary" : {
+    "nonCompliantPdfaCount" : 0,
+    "compliantPdfaCount" : 1,
+    "failedJobCount" : 0,
+    "totalJobCount" : 1,
+    "successfulJobCount" : 1
+  },
+  "multiJob" : false,
+  "featuresSummary" : {
+    "failedJobCount" : 0,
+    "totalJobCount" : 0,
+    "successfulJobCount" : 0
+  },
+  "repairSummary" : {
+    "failedJobCount" : 0,
+    "totalJobCount" : 0,
+    "successfulJobCount" : 0
+  }
+}}}

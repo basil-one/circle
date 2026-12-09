@@ -1,0 +1,51 @@
+{
+  "source_commit": "ff561adddabf6877ed1e0971fef5bf89fadf5023",
+  "dirty": false,
+  "tex_live_snapshot": "2026-12-08",
+  "pandoc": "pandoc 3.1.11.1",
+  "validator": "veraPDF 1.30.4",
+  "edition": "author",
+  "engine": "This is LuaHBTeX, Version 1.24.0 (TeX Live 2026)",
+  "filename": "circle3-paper.pdf",
+  "sha256": "48ab781bcee02fb7cd3e4d97b5674c8faa7e3ffff6423d6e2318a2619efae9e3",
+  "inspection": {
+    "pages": 51,
+    "fonts": 8,
+    "roles": {
+      "/Document": 1,
+      "/semantic-para": 529,
+      "/Title": 1,
+      "/text-block": 485,
+      "/Figure": 12,
+      "/Link": 63,
+      "/H1": 4,
+      "/Div": 11,
+      "/NonStruct": 5,
+      "/text-minipage": 1,
+      "/TOC": 3,
+      "/TOCI": 14,
+      "/Reference": 20,
+      "/section": 11,
+      "/section-heading": 11,
+      "/subsubsection": 68,
+      "/subsubsection-heading": 68,
+      "/enumerate": 1,
+      "/item": 171,
+      "/itemlabel": 171,
+      "/itembody": 171,
+      "/itemize": 53,
+      "/Em": 71,
+      "/subsection": 46,
+      "/subsection-heading": 46,
+      "/list": 1,
+      "/Formula": 10,
+      "/math": 10,
+      "/mo": 10
+    },
+    "paint_and_links": {
+      "real": 1358,
+      "links": 63,
+      "artifact": 125
+    }
+  }
+}
