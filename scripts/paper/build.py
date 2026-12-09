@@ -113,13 +113,13 @@ def main():
         (OUTPUT / filename(edition)).unlink(missing_ok=True)
     evidence = OUTPUT / "evidence"
     evidence.mkdir(exist_ok=True)
-    if args.verify_preview:
-        (evidence / "paper-review-report.json").unlink(missing_ok=True)
+    (evidence / "paper-review-report.json").unlink(missing_ok=True)
+    (OUTPUT / "paper-build-report.json").unlink(missing_ok=True)
     config = CirclePDFBuilder(CONFIG).config
     provenance = {
         "source_commit": first_line(["git", "rev-parse", "HEAD"]),
         "dirty": bool(subprocess.check_output(["git", "status", "--porcelain"], text=True)),
-        "tex_live_snapshot": "2026-12-08",
+        "tex_live_snapshot": os.environ["CIRCLE_PAPER_TEXLIVE_SNAPSHOT"],
         "toolchain_fingerprint": os.environ["CIRCLE_PAPER_TOOLCHAIN_FINGERPRINT"],
         "pandoc": first_line(TOOLS["pandoc"]),
         "validator": first_line(TOOLS["validator"]),

@@ -213,7 +213,7 @@ class CirclePDFBuilder:
             logger.error(f"Error loading config: {e}")
             sys.exit(1)
 
-    def _resolve_path(self, raw_path: str | Path, *, must_exist: bool = True) -> Path:
+    def _resolve_path(self, raw_path: str | Path) -> Path:
         """Resolve a config-specified path.
 
         Resolution order:
@@ -229,18 +229,18 @@ class CirclePDFBuilder:
             resolved = p
         else:
             candidate = (self.config_path.parent / p).resolve()
-            if candidate.exists() or not must_exist:
+            if candidate.exists():
                 resolved = candidate
             else:
                 resolved = (self.root_dir / p).resolve()
 
-        if must_exist and not resolved.exists():
+        if not resolved.exists():
             raise FileNotFoundError(f"File not found: {raw_path} (resolved to {resolved})")
 
         return resolved
 
     def _read_text_file(self, raw_path: str, *, description: str = "file") -> str:
-        path = self._resolve_path(raw_path, must_exist=True)
+        path = self._resolve_path(raw_path)
         try:
             with open(path, "r", encoding="utf-8") as f:
                 return f.read()
@@ -364,11 +364,6 @@ class CirclePDFBuilder:
             additional_text = self._require_dict_str(notice, "additional_text", context=context)
             result["additional_text"] = self._escape_latex_text(additional_text)
         return result
-
-    def _get_framing_labels(self) -> Tuple[str, str]:
-        abstract_label = self._require_config_str("framing", "abstract_label")
-        toc_label = self._require_config_str("framing", "toc_label")
-        return abstract_label, toc_label
 
     def _latex_id(self, raw: str, *, default: str) -> str:
         r"""Return a LaTeX-safe id for \hypertarget/\label."""
@@ -782,14 +777,6 @@ class CirclePDFBuilder:
 
         return pattern_file
 
-    def _latex_hypertarget_block(self, anchor: str, *, prepend_page_break: bool) -> str:
-        lines: List[str] = []
-        if prepend_page_break:
-            lines.append(r"\newpage")
-
-        lines.append(rf"\MakeLinkTarget*{{{anchor}}}\label{{{anchor}}}")
-        return "```{=latex}\n" + "\n".join(lines) + "\n```"
-
     def _latex_full_width_image_page(
         self,
         image_path: str,
@@ -916,7 +903,6 @@ class CirclePDFBuilder:
 
         return {
             "file": pattern_file,
-            "title": title,
             "anchor": anchor,
             "intro_image": intro_image,
             "body": body,
@@ -944,15 +930,14 @@ class CirclePDFBuilder:
         toc_bucket = toc_appendix_items if is_appendix else toc_core_items
         patterns = self._require_dict_list(section, "patterns", context=context)
 
-        if section_title:
-            logger.info(f"Loaded pattern section: {section_title} ({len(patterns)} patterns)")
+        logger.info(f"Loaded pattern section: {section_title} ({len(patterns)} patterns)")
 
         section_anchor = self._reserve_pdf_anchor(
-            f"section-{self._slugify(section_title or str(section_idx + 1))}",
+            f"section-{self._slugify(section_title)}",
             used_anchors,
         )
         include_section_in_toc = self._require_dict_bool(section, "include_in_toc", context=context)
-        if include_section_in_toc and section_title:
+        if include_section_in_toc:
             toc_bucket.append({"kind": "section", "label": section_title, "anchor": section_anchor})
 
         section_permalink = self._infer_section_permalink(section)
@@ -1003,26 +988,6 @@ class CirclePDFBuilder:
         cleaned = self._normalize_relative_links(cleaned)
         return self._rewrite_pdf_internal_links(cleaned, permalink_to_anchor)
 
-    def _append_pdf_anchor(
-        self,
-        chunks: List[str],
-        image: str,
-        anchor: str,
-        page_break_needed: bool,
-    ) -> None:
-        if image:
-            chunks.append(
-                self._latex_full_width_image_page(
-                    image,
-                    anchor=anchor,
-                    prepend_page_break=page_break_needed,
-                )
-            )
-        else:
-            chunks.append(
-                self._latex_hypertarget_block(anchor, prepend_page_break=page_break_needed)
-            )
-
     @staticmethod
     def _keep_author_lens_prompts(body: str) -> str:
         """Reserve room for rating prompts and short reflection lists."""
@@ -1049,11 +1014,12 @@ class CirclePDFBuilder:
         appendix: bool = False,
     ) -> bool:
         for pattern in patterns:
-            self._append_pdf_anchor(
-                chunks,
-                str(pattern.get("intro_image") or "").strip(),
-                str(pattern["anchor"]),
-                page_break_needed,
+            chunks.append(
+                self._latex_full_width_image_page(
+                    pattern["intro_image"],
+                    anchor=pattern["anchor"],
+                    prepend_page_break=page_break_needed,
+                )
             )
             page_break_needed = False
             body = str(pattern.get("body") or "")
@@ -1073,11 +1039,12 @@ class CirclePDFBuilder:
         page_break_needed: bool = False,
     ) -> bool:
         for section in sections:
-            self._append_pdf_anchor(
-                chunks,
-                str(section.get("intro_image") or "").strip(),
-                str(section["anchor"]),
-                page_break_needed,
+            chunks.append(
+                self._latex_full_width_image_page(
+                    section["intro_image"],
+                    anchor=section["anchor"],
+                    prepend_page_break=page_break_needed,
+                )
             )
             page_break_needed = self._render_pdf_patterns(
                 chunks, section.get("patterns", []), permalink_to_anchor, appendix=appendix
@@ -1348,13 +1315,21 @@ class CirclePDFBuilder:
         )
 
         # Discussion sits between the Moves and the Conclusion in the core content flow.
-        self._append_pdf_anchor(chunks, discussion_image, discussion_anchor, page_break_needed)
+        chunks.append(
+            self._latex_full_width_image_page(
+                discussion_image, anchor=discussion_anchor, prepend_page_break=page_break_needed
+            )
+        )
         page_break_needed = self._append_pdf_markdown(
             chunks, discussion_main_markdown.removeprefix("#"), permalink_to_anchor
         )
 
         # Conclusion sits in the core content flow, before back matter.
-        self._append_pdf_anchor(chunks, conclusion_image, conclusion_anchor, page_break_needed)
+        chunks.append(
+            self._latex_full_width_image_page(
+                conclusion_image, anchor=conclusion_anchor, prepend_page_break=page_break_needed
+            )
+        )
         self._append_pdf_markdown(
             chunks, conclusion_main_markdown.removeprefix("#"), permalink_to_anchor
         )
@@ -1423,11 +1398,9 @@ class CirclePDFBuilder:
             logger.warning(f"Error using Pandoc for markdown conversion: {e}")
             return markdown_text
 
-    def _append_optional_pandoc_arguments(
-        self, args: List[str], keywords_lines: str, copyright_notice: Dict[str, str] | None
+    def _append_copyright_notice_arguments(
+        self, args: List[str], copyright_notice: Dict[str, str] | None
     ) -> None:
-        if keywords_lines:
-            args += ["-V", "keywords_lines=" + keywords_lines]
         if not copyright_notice:
             return
 
@@ -1474,11 +1447,9 @@ class CirclePDFBuilder:
         if not isinstance(framing, dict):
             raise ValueError("Config section 'framing' must be a mapping/object")
 
-        framing_abstract_label, framing_toc_label = self._get_framing_labels()
+        framing_abstract_label, abstract_anchor, _ = self._get_framing_abstract_toc_settings()
+        framing_toc_label = self._require_config_str("framing", "toc_label")
         copyright_notice = self._get_copyright_notice()
-        abstract_anchor = self._latex_id(
-            self._require_config_str("framing", "abstract_anchor"), default="abstract"
-        )
 
         framing_abstract = self._markdown_to_latex(
             self._get_markdown_content(framing, inline_key="abstract", file_key="abstract_file")
@@ -1542,10 +1513,12 @@ class CirclePDFBuilder:
             "framing_alt_2=" + self._illustration_alt(framing_image_2),
             "-V",
             "short_toc=" + (short_toc or ""),
+            "-V",
+            "keywords_lines=" + keywords_lines,
             "--output",
             str(output_path),
         ]
-        self._append_optional_pandoc_arguments(args, keywords_lines, copyright_notice)
+        self._append_copyright_notice_arguments(args, copyright_notice)
         return args
 
     def _build_academic(self, markdown_content, output_path):
@@ -1641,7 +1614,11 @@ class CirclePDFBuilder:
             if not isinstance(conclusion, dict):
                 raise ValueError("Config section 'conclusion' must be a mapping/object")
             conclusion_title, conclusion_anchor = self._get_conclusion_meta()
-            conclusion_image = str(conclusion.get("image") or "").strip()
+            conclusion_image = (
+                self._require_dict_str(conclusion, "image", context="conclusion")
+                if self.edition == "author"
+                else ""
+            )
             conclusion_main_markdown = self._get_markdown_content(
                 conclusion,
                 inline_key="main_text",

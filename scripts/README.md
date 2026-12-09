@@ -18,7 +18,8 @@ The bootstrap verifies the installer, TeX Live index, Pandoc, fonts, veraPDF
 and Python wheel against pinned hashes. TeX Live verifies the index signature
 and fetches packages in parallel, checking their hashes against that index.
 The bootstrap checks prerequisites before reusing a fingerprinted installation
-under `CIRCLE_PAPER_TOOLS` or the runner/user cache. Java, Poppler and GPG come
+under `CIRCLE_PAPER_TOOLS` or the runner/user cache. Build provenance records the
+snapshot stamped by that verified bootstrap. Java, Poppler and GPG come
 from the runner or OS package repository. Both editions must pass veraPDF's
 PDF/UA-2 + Tagged PDF profile and the PDF structure audit before output.
 
@@ -90,6 +91,8 @@ in `scripts/content/`, `_moves/` and `_lenses/`. Its title and subtitle
 appear separately on the illustrated cover and together in the document title.
 The title alone is the ACM running title. `framing` describes the Author
 presentation and `proceedings` supplies Academic publication metadata.
+The Author TOC flags control printed entries and preserve section destinations.
+The YAML subset reader handles both this configuration and Markdown front matter.
 
 The edition determines its engine and filename. The low-level
 `scripts/build-pdf.py CONFIG` command accepts `--edition` and an optional
