@@ -7,20 +7,19 @@ import urllib.error
 from pathlib import Path
 from unittest.mock import patch
 
-from scripts.common.paper_editions import asset_pairs
 from scripts.paper import publication_integrity as publication
 
 MAIN = "a" * 40
 PUBLISHED = "b" * 40
 PENDING = "c" * 40
-TAG = "v0.3.4"
-NEXT_TAG = "v0.3.5"
+TAG = "v0.3.0"
+NEXT_TAG = "v0.3.1"
 STABLE = "circle3-paper.pdf"
-VERSIONED = "circle3-paper-v0.3.4.pdf"
+VERSIONED = "circle3-paper-v0.3.0.pdf"
 PDF = b"fixture PDF bytes"
-CHANGELOG = "## [Unreleased]\n\n## [0.3.4] - 2026-11-27\n\n- Published change.\n"
+CHANGELOG = "## [Unreleased]\n\n## [0.3.0] - 2026-11-27\n\n- Published change.\n"
 PROMOTED = CHANGELOG.replace(
-    "## [0.3.4]", "## [0.3.5] - 2026-11-28\n\n- Next change.\n\n## [0.3.4]"
+    "## [0.3.0]", "## [0.3.1] - 2026-11-28\n\n- Next change.\n\n## [0.3.0]"
 )
 
 
@@ -238,38 +237,6 @@ class PublicationTests(unittest.TestCase):
         self.inspector.side_effect = FileNotFoundError("pdfinfo")
         with self.assertRaisesRegex(publication.Unavailable, "pdfinfo"):
             publication.check_publication()
-
-
-class EditionPublicationTests(unittest.TestCase):
-    def test_distinct_edition_pairs_are_verified_with_independent_results(self):
-        tag = "v0.4.0"
-        downloads = {
-            name: edition.encode() for edition, pair in asset_pairs(tag).items() for name in pair
-        }
-        release = {"assets": [asset(name, data) for name, data in downloads.items()]}
-        selected = publication.asset_metadata(release, tag)
-        with (
-            patch.object(
-                publication, "public_pdf", side_effect=lambda _url, name: downloads[name]
-            ) as fetch,
-            patch.object(publication.subprocess, "run") as inspector,
-        ):
-            inspector.return_value.returncode = 0
-            detail = publication.verify_public_pdfs(tag, selected)
-            self.assertIn("author edition verified. academic edition verified", detail)
-            self.assertEqual(fetch.call_count, 4)
-
-            downloads[asset_pairs(tag)["academic"][1]] = b"changed"
-            with self.assertRaisesRegex(
-                publication.Mismatch, "author edition verified. academic edition failed"
-            ):
-                publication.verify_public_pdfs(tag, selected)
-
-    def test_unknown_or_legacy_pdf_names_are_rejected_in_new_releases(self):
-        tag = "v0.4.0"
-        assets = [asset(name) for pair in asset_pairs(tag).values() for name in pair]
-        with self.assertRaisesRegex(publication.Mismatch, "unexpected PDFs"):
-            publication.asset_metadata({"assets": assets + [asset("circle3-paper.pdf")]}, tag)
 
 
 class OutputAndTransportTests(unittest.TestCase):

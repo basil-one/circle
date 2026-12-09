@@ -127,6 +127,7 @@ def build(markdown, variables, output):
     with TemporaryDirectory(prefix="circle3-academic-") as directory:
         work = Path(directory)
         prepare_template(work)
+        shutil.copyfile(template.with_name("academic-tagging.tex"), work / "academic-tagging.tex")
         args = [
             "pandoc",
             "-f",
@@ -163,9 +164,10 @@ def verify_format(pdf):
         raise ValueError("Academic PDF must use US Letter on every page")
     fonts = subprocess.check_output(["pdffonts", pdf], text=True).splitlines()[2:]
     if not fonts or any(
-        row.split()[1:3] != ["Type", "1"] or row.split()[-5] != "yes" for row in fonts
+        row.split()[1:3] != ["Type", "1"] or row.split()[-5] != "yes" or row.split()[-3] != "yes"
+        for row in fonts
     ):
-        raise ValueError("Academic PDF must use embedded Type 1 fonts")
+        raise ValueError("Academic PDF must use embedded Type 1 fonts with Unicode maps")
 
 
 def verify_proceedings_metadata(pdf, metadata):

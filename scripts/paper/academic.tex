@@ -1,7 +1,10 @@
+\DocumentMetadata{lang=$language$,pdfversion=2.0,pdfstandard=ua-2,tagging=on,
+  tagging-setup={math/setup=mathml-SE}}
 \PassOptionsToPackage{destlabel}{hyperref}
 \documentclass[acmlarge]{acmart}
 \input{HillsidePatch-doi.tex}
 \usepackage{needspace}
+\input{academic-tagging.tex}
 \providecommand{\tightlist}{}
 
 \settopmatter{printacmref=true,printfolios=true}
@@ -43,13 +46,24 @@
 \acmConference[$conference_short$]{$conference$}{$conference_date$}{$venue$}
 \hillsideISBN{$isbn$}
 \hillsideDOI{$doi$}
-\hypersetup{pdflang={$language$}}
+\hypersetup{
+  pdfdoi={$doi$},
+  pdfpublication={Proceedings of $conference$ ($conference_short$)},
+  pdfpubtype={book},
+  pdfcopyright={© $year$ Copyright held by the owner/author(s).}
+}
+% The PDF management backend accepts the ISBN key but does not emit it.
+\ExplSyntaxOn
+\pdfmeta_xmp_add:n {<prism:isbn>$isbn$</prism:isbn>}
+\ExplSyntaxOff
 
 \begin{document}
 \begin{abstract}
 $abstract$
 \end{abstract}
 \maketitle
+\tagstructuse{circle-proceedings-rights}
+\hypersetup{pdfsubject={{$ccs_domain$ / $ccs_topic$}}}
 \hypertarget{$abstract_anchor$}{}
 $body$
 \end{document}

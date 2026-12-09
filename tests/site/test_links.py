@@ -248,25 +248,6 @@ class CheckLinksTests(unittest.TestCase):
             report,
         )
 
-    def test_missing_paper_downloads_are_reported_as_failures(self):
-        self.write(
-            "paper/index.html",
-            """
-            <a href="https://github.com/basil-one/circle/releases/latest/download/circle3-paper-author.pdf">Author</a>
-            <a href="https://github.com/basil-one/circle/releases/latest/download/circle3-paper-academic.pdf">Academic</a>
-        """,
-        )
-        config = self.root / "_config.yml"
-        config.write_text('url: "https://circle.example"\n')
-        with patch(
-            "scripts.site.check_links.check_external",
-            return_value=("likely broken", "HTTP 404 Not Found"),
-        ):
-            report, *outcomes = report_for_site(self.site, config, external_delay=0)
-        self.assertEqual(outcomes, [0, 2, 0])
-        self.assertIn("circle3-paper-author.pdf", report)
-        self.assertIn("circle3-paper-academic.pdf", report)
-
     def test_external_destinations_are_checked_in_order_with_delay(self):
         self.write(
             "index.html",

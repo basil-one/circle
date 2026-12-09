@@ -10,7 +10,7 @@ For licensing, see `LICENSE.md`.
 
 ### Added
 
-- Add build, verification, and release support for illustrated Author and proceedings-format Academic editions of the Circle3 paper.
+- Produce tagged Circle3 PDFs from a shared manuscript and bibliography. The illustrated Author PDF remains the public download. Generate the Academic submission PDF through Paper Preview.
 
 ## [0.3.4] - 2026-11-29
 

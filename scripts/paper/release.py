@@ -10,8 +10,6 @@ import tempfile
 from datetime import date
 from pathlib import Path
 
-from scripts.common.paper_editions import asset_pairs, published_pairs
-
 VERSION_PATTERN = re.compile(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)\Z", re.ASCII)
 RELEASE_HEADING = re.compile(r"^## \[(\d+\.\d+\.\d+)\](?: - .*)?$", re.MULTILINE)
 TAG_PATTERN = re.compile(r"^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$", re.ASCII)
@@ -98,8 +96,7 @@ def validate_latest_release(tags: list[str]) -> None:
         raise ReleaseError(f"Latest tag {tag} has no release; resume or repair it first.")
     if release["draft"]:
         raise ReleaseError(f"Latest release {tag} is still a draft; publish it before continuing.")
-    prior_names = {name for pair in published_pairs(tag).values() for name in pair}
-    if not prior_names.issubset(release["assets"]):
+    if not required_asset_names(tag).issubset(release["assets"]):
         raise ReleaseError(f"Latest release {tag} is missing PDF assets; repair it first.")
 
 
@@ -165,15 +162,14 @@ def render_release_notes(version: str, changelog: str) -> str:
         "## What changed\n\n"
         f"{changes}\n\n"
         "## Includes\n\n"
-        "- Author edition — illustrated (stable and versioned PDFs)\n"
-        "- Academic edition — proceedings format (stable and versioned PDFs)\n"
+        "- The Circle3™ paper PDF (attached as a release asset)\n"
         "- Three Guiding Moves™ (patterns): Establish the Circle, Integrate the Conversation, "
         "Reconcile the Intention\n"
         "- Three Leadership Lenses™ (reflective exercises): Sense-Making, Energy Awareness, "
         "Paradigm Awareness\n\n"
-        '## Rights\n\nAuthor edition original content licensed under <a href="'
+        '## License\n\nOriginal paper content licensed under <a href="'
         "https://creativecommons.org/licenses/by-sa/4.0/"
-        '">CC BY-SA 4.0</a>. Academic edition follows the proceedings rights-retained notice. See <a href="'
+        '">CC BY-SA 4.0</a>. See <a href="'
         "https://github.com/basil-one/circle/blob/main/LICENSE.md"
         '">LICENSE.md</a> for repository-wide licensing.\n'
     )
@@ -192,7 +188,7 @@ def git_tags() -> list[str]:
 
 
 def required_asset_names(tag: str) -> set[str]:
-    return {name for pair in asset_pairs(tag).values() for name in pair}
+    return {"circle3-paper.pdf", f"circle3-paper-{tag}.pdf"}
 
 
 def run_gh(*args, stdout=subprocess.PIPE, allowed_not_found=False):
@@ -271,18 +267,6 @@ def require_draft(tag, release, notes):
     require_unpublished(tag, release)
     if release["name"] != tag or release["body"].strip() != notes.strip():
         raise ReleaseError(f"Draft release {tag} does not match the approved title and notes.")
-    if extra := paper_assets(release["assets"]) - required_asset_names(tag):
-        raise ReleaseError(f"Draft release {tag} has unexpected PDFs: {', '.join(sorted(extra))}.")
-
-
-def paper_assets(assets):
-    return {name for name in assets if name.lower().endswith(".pdf")}
-
-
-def draft_needs_build(tag, release):
-    return release is None or any(
-        not (set(pair) & release["assets"].keys()) for pair in asset_pairs(tag).values()
-    )
 
 
 def verify_asset(name, metadata, path):
@@ -343,59 +327,44 @@ def current_draft_assets(tag, notes, release_id, verified):
     return current["assets"]
 
 
-def fill_edition(tag, notes, release_id, names, directory, source, verified):
-    present = [name for name in names if name in verified]
-    missing = set(names) - verified.keys()
-    if not missing:
-        return
-    if present:
-        source = directory / present[0]
-    if not source or not source.is_file() or not 0 < source.stat().st_size <= MAX_BYTES:
-        raise ReleaseError(f"Release {tag} requires a nonempty, bounded build of {names[0]}.")
-    expected = hashlib.sha256(source.read_bytes()).hexdigest()
-    for name in sorted(missing):
-        if name in current_draft_assets(tag, notes, release_id, verified):
-            raise ReleaseError(f"Draft asset {name} appeared during publication.")
-        asset = upload_asset(release_id, name, source)
-        if verify_asset(name, asset, directory / name) != expected:
-            raise ReleaseError(f"Uploaded asset {name} differs from the approved PDF.")
-        verified[name] = asset
+def fill_draft(tag, notes, release, directory, pdf):
+    names = required_asset_names(tag)
+    release_id = release["id"]
+    verified = {name: release["assets"][name] for name in sorted(names & release["assets"].keys())}
+    digests = {verify_asset(name, asset, directory / name) for name, asset in verified.items()}
+    if len(digests) > 1:
+        raise ReleaseError(f"Draft release {tag} contains different PDFs.")
 
-
-def fill_draft(tag, notes, release, directory, pdf_directory):
-    pairs = asset_pairs(tag)
-    verified = {
-        name: release["assets"][name]
-        for name in sorted(required_asset_names(tag) & release["assets"].keys())
-    }
-    digests = {
-        name: verify_asset(name, asset, directory / name) for name, asset in verified.items()
-    }
-    for edition, names in pairs.items():
-        if len({digests[name] for name in names if name in digests}) > 1:
-            raise ReleaseError(
-                f"Draft release {tag} contains different PDFs for the {edition} edition."
-            )
-    for names in pairs.values():
-        source = pdf_directory / names[0] if pdf_directory else None
-        fill_edition(tag, notes, release["id"], names, directory, source, verified)
+    missing = names - verified.keys()
+    if missing:
+        source = directory / next(iter(verified)) if verified else pdf
+        if not source or not source.is_file() or not 0 < source.stat().st_size <= MAX_BYTES:
+            raise ReleaseError(f"Release {tag} requires a nonempty, bounded paper build.")
+        expected = (
+            next(iter(digests)) if digests else hashlib.sha256(source.read_bytes()).hexdigest()
+        )
+        for name in sorted(missing):
+            if name in current_draft_assets(tag, notes, release_id, verified):
+                raise ReleaseError(f"Draft asset {name} appeared during publication.")
+            asset = upload_asset(release_id, name, source)
+            if verify_asset(name, asset, directory / name) != expected:
+                raise ReleaseError(f"Uploaded asset {name} differs from the approved PDF.")
+            verified[name] = asset
     return verified
 
 
-def publish_release(tag, notes, release, pdf_directory=None):
+def publish_release(tag, notes, release, pdf=None):
     require_unpublished(tag, release)
     if release is None:
-        for stable, _ in asset_pairs(tag).values():
-            source = pdf_directory / stable if pdf_directory else None
-            if not source or not source.is_file() or not 0 < source.stat().st_size <= MAX_BYTES:
-                raise ReleaseError(f"Release {tag} requires a nonempty, bounded build of {stable}.")
+        if pdf is None or not pdf.is_file() or not 0 < pdf.stat().st_size <= MAX_BYTES:
+            raise ReleaseError(f"Release {tag} requires a nonempty, bounded paper build.")
         run_gh(
             "release", "create", tag, "--draft", "--title", tag, "--notes", notes, "--verify-tag"
         )
         release = get_release(tag)
     require_draft(tag, release, notes)
     with tempfile.TemporaryDirectory() as temporary:
-        assets = fill_draft(tag, notes, release, Path(temporary), pdf_directory)
+        assets = fill_draft(tag, notes, release, Path(temporary), pdf)
     release_id = release["id"]
     current_draft_assets(tag, notes, release_id, assets)
     result = run_gh(
@@ -413,7 +382,6 @@ def publish_release(tag, notes, release, pdf_directory=None):
         published["draft"]
         or published["name"] != tag
         or published["body"].strip() != notes.strip()
-        or paper_assets(published["assets"]) != required_asset_names(tag)
         or any(published["assets"].get(name) != asset for name, asset in assets.items())
     ):
         raise ReleaseError(f"Publication of {tag} could not be verified.")

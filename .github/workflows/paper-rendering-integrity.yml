@@ -30,7 +30,7 @@ jobs:
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - name: Build fresh Author and Academic PDFs
         id: build
-        run: bash scripts/build-paper-pdf.sh --install-deps
+        run: bash scripts/build-paper-pdf.sh --edition both
       - name: Test real rendering fixtures
         id: fixtures
         run: |

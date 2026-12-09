@@ -154,7 +154,7 @@ test("footer navigation reaches the Moves and Lenses collection indexes", async 
   }
 });
 
-test("the published-paper page retains the single v0.3.4 download until cutover", async ({
+test("the published-paper page links to the single Author release asset", async ({
   page,
 }) => {
   await page.goto("/paper/");
@@ -163,10 +163,9 @@ test("the published-paper page retains the single v0.3.4 download until cutover"
   );
   await expect(download).toHaveCount(1);
   await expect(download).toHaveText("Download the Circle3 paper (PDF)");
-  await expect(download).toHaveAttribute("download", "");
   await expect(download).toHaveAttribute(
     "href",
-    "https://github.com/basil-one/circle/releases/download/v0.3.4/circle3-paper.pdf",
+    "https://github.com/basil-one/circle/releases/latest/download/circle3-paper.pdf",
   );
 });
 

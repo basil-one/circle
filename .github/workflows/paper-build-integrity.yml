@@ -30,11 +30,7 @@ jobs:
 
       - name: Build and verify fresh Author and Academic PDFs
         id: build
-        run: bash scripts/build-paper-pdf.sh --install-deps
-
-      - name: Record verified editions
-        run: |
-          echo '{"editions":{"author":"passed","academic":"passed"}}' > assets/pdfs/paper-build-report.json
+        run: bash scripts/build-paper-pdf.sh --edition both
 
       - name: Upload PDF preview
         id: upload
@@ -42,9 +38,10 @@ jobs:
         with:
           name: circle3-paper-preview
           path: |
-            assets/pdfs/circle3-paper-author.pdf
-            assets/pdfs/circle3-paper-academic.pdf
+            assets/pdfs/circle3-paper.pdf
+            assets/pdfs/5-basil.pdf
             assets/pdfs/paper-build-report.json
+            assets/pdfs/evidence/*.json
           if-no-files-found: error
           retention-days: 30
 

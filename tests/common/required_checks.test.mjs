@@ -186,7 +186,7 @@ test('all twelve current Common, Site, and Paper checks have substantive evidenc
   }
   assert.match(content, /python3 -m scripts\.paper\.check_editions content/);
   assert.match(content, /value: \$\{\{ jobs\.paper-content-integrity\.outputs\.status \}\}/);
-  assert.match(content, /PAPER_PDF_PATH="assets\/pdfs\/circle3-paper-\$edition\.pdf"/);
+  assert.match(content, /PAPER_PDF_PATH="\$pdf"/);
   assert.match(content, /if: \$\{\{ always\(\) && steps\.build\.outcome == 'success' \}\}/);
   assert.match(content, /name: paper-content-report/);
   assert.doesNotMatch(content, /download-artifact|name: circle3-paper-preview|paper-results:/);
@@ -219,9 +219,15 @@ test('all twelve current Common, Site, and Paper checks have substantive evidenc
   assert.match(siteBuild, /test ! -e _site\/tests/);
 });
 
-test('manual paper preview only builds and uploads the shared PDF', async () => {
+test('manual paper preview verifies a selected revision and uploads both PDFs', async () => {
   const yaml = await readFile(new URL('../../.github/workflows/paper-preview.yml', import.meta.url), 'utf8');
-  assert.match(yaml, /run: bash scripts\/build-paper-pdf\.sh/);
+  assert.match(yaml, /run: bash scripts\/build-paper-pdf\.sh --edition both/);
+  assert.ok(yaml.includes('^[0-9a-f]{40}$'));
+  assert.ok(yaml.includes('ref: ${{ inputs.source_revision }}'));
+  assert.ok(yaml.includes('test "$(git rev-parse HEAD)" = "$SOURCE_REVISION"'));
+  for (const file of ['circle3-paper.pdf', '5-basil.pdf', 'paper-build-report.json', 'evidence/*.json']) {
+    assert.ok(yaml.includes(`assets/pdfs/${file}`));
+  }
   assert.match(yaml, /name: circle3-paper-preview/);
   assert.match(yaml, /actions\/upload-artifact@v7/);
   assert.doesNotMatch(yaml, /paper-build-integrity\.yml|check_paper_content|quality-pulse/);
