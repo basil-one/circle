@@ -10,6 +10,8 @@ from xml.etree import ElementTree
 from pypdf import PdfReader
 from pypdf.generic import ArrayObject, DictionaryObject
 
+from scripts.paper.scholarly import full_title
+
 ILLUSTRATIONS = Path(__file__).parents[1] / "content/author-illustrations.json"
 PROFILE = "PDF/UA-2 + Tagged PDF validation profile"
 PAINT = frozenset(
@@ -153,7 +155,7 @@ DEFAULT_TEXT = "/rdf:Alt/rdf:li[@xml:lang='x-default']"
 def expected_metadata(config, edition):
     metadata = config["metadata"]
     fields = {
-        "dc:title" + DEFAULT_TEXT: {metadata["title"]},
+        "dc:title" + DEFAULT_TEXT: {full_title(metadata)},
         "dc:creator/rdf:Seq/rdf:li": {metadata["author"]},
         "dc:language/rdf:Bag/rdf:li": {metadata["language"]},
         "dc:subject/rdf:Bag/rdf:li": set(metadata["keywords"]),

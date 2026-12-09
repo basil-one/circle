@@ -7,7 +7,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from scripts.common.paper_editions import EDITIONS, filename
+from scripts.common.paper_editions import EDITIONS, OUTPUT_DIRECTORY, filename
 
 CAPABILITIES = ("content", "links", "rendering")
 STATUS = {0: "passed", 1: "failed", 2: "incomplete", 3: "advisory"}
@@ -45,7 +45,7 @@ def read_report(path, expected):
 
 
 def check_edition(capability, edition, directory):
-    pdf = f"assets/pdfs/{filename(edition)}"
+    pdf = str(OUTPUT_DIRECTORY / filename(edition))
     report = directory / f"paper-{capability}-{edition}.json"
     summary = report.with_suffix(".md")
     args = [sys.executable, "-m", f"scripts.paper.check_{capability}"]

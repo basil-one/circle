@@ -9,6 +9,8 @@ from tempfile import TemporaryDirectory
 from textwrap import indent
 from urllib.request import urlopen
 
+from scripts.common.paper_editions import ENGINES
+
 from .scholarly import BIBLIOGRAPHY_MARKDOWN, latex_environment
 
 ACMART = Path(__file__).resolve().parent / "third_party" / "acmart"
@@ -144,7 +146,15 @@ def build(markdown, variables, output):
             args.extend(("-V", f"{name}={value}"))
         subprocess.run(args, cwd=work, input=markdown, text=True, check=True, timeout=60)
         subprocess.run(
-            ["latexmk", "-pdf", "-interaction=nonstopmode", "-halt-on-error", "paper.tex"],
+            [
+                "latexmk",
+                "-norc",
+                "-pdf",
+                f"-pdflatex={ENGINES['academic']} %O %S",
+                "-interaction=nonstopmode",
+                "-halt-on-error",
+                "paper.tex",
+            ],
             cwd=work,
             check=True,
             timeout=180,

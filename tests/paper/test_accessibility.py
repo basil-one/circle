@@ -40,6 +40,7 @@ class PDFValidationTests(unittest.TestCase):
         config = {
             "metadata": {
                 "title": "Example",
+                "subtitle": "Paper",
                 "author": "Example Author",
                 "language": "en",
                 "keywords": ["one", "two"],
@@ -58,7 +59,7 @@ class PDFValidationTests(unittest.TestCase):
           xmlns:dc="http://purl.org/dc/elements/1.1/"
           xmlns:xmpRights="http://ns.adobe.com/xap/1.0/rights/">
           <rdf:RDF><rdf:Description>
-            <dc:title><rdf:Alt><rdf:li xml:lang="x-default">Example</rdf:li></rdf:Alt></dc:title>
+            <dc:title><rdf:Alt><rdf:li xml:lang="x-default">Example - Paper</rdf:li></rdf:Alt></dc:title>
             <dc:creator><rdf:Seq><rdf:li>Example Author</rdf:li></rdf:Seq></dc:creator>
             <dc:language><rdf:Bag><rdf:li>en</rdf:li></rdf:Bag></dc:language>
             <dc:subject><rdf:Bag><rdf:li>one</rdf:li><rdf:li>two</rdf:li></rdf:Bag></dc:subject>

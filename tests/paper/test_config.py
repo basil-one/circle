@@ -123,11 +123,7 @@ class CopyrightNoticeConfigTests(unittest.TestCase):
             ):
                 (temporary / name).symlink_to(target, target_is_directory=True)
             config = temporary / "paper.yaml"
-            config_text = (ROOT / "scripts/plop.paper.config.yaml").read_text()
-            config.write_text(
-                config_text.replace("directory: assets/pdfs", f"directory: {output}"),
-                encoding="utf-8",
-            )
+            config.write_bytes((ROOT / "scripts/plop.paper.config.yaml").read_bytes())
             (temporary / "template.tex").write_text(
                 (ROOT / "scripts/template.tex").read_text(), encoding="utf-8"
             )
@@ -135,7 +131,13 @@ class CopyrightNoticeConfigTests(unittest.TestCase):
             environment["PATH"] = f"{fake_bin}{os.pathsep}{environment['PATH']}"
 
             result = subprocess.run(
-                [sys.executable, str(ROOT / "scripts/build-pdf.py"), str(config)],
+                [
+                    sys.executable,
+                    str(ROOT / "scripts/build-pdf.py"),
+                    str(config),
+                    "--output-directory",
+                    str(output),
+                ],
                 cwd=ROOT,
                 env=environment,
                 capture_output=True,
@@ -145,6 +147,7 @@ class CopyrightNoticeConfigTests(unittest.TestCase):
 
             self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
             self.assertIn("deliberate generation failure", result.stderr)
+            self.assertTrue(output.is_dir())
             self.assertFalse((output / "circle3-paper.pdf").exists())
 
     def test_template_places_only_configured_notice_in_existing_slot(self):
@@ -215,6 +218,17 @@ class PatternConfigurationTests(unittest.TestCase):
             str(ROOT / "scripts/plop.paper.config.yaml"), str(ROOT)
         )
 
+    def test_retired_settings_fail_when_loading_config(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config = Path(directory) / "paper.yaml"
+            for heading in ("output:", "pdf_engine: xelatex", "root_url: https://example.test"):
+                with self.subTest(heading=heading):
+                    config.write_text(heading + "\n")
+                    with self.assertLogs(BUILD_PDF.logger, level="ERROR") as messages:
+                        with self.assertRaises(SystemExit):
+                            BUILD_PDF.CirclePDFBuilder(str(config))
+                    self.assertIn("Unsupported configuration keys", messages.output[0])
+
     def test_site_path_normalization_keeps_local_routes_and_ignores_assets(self):
         self.assertEqual(
             self.builder._normalize_site_path("/moves/establish/index.html"),
@@ -261,6 +275,15 @@ class PaperMarkdownAssemblyTests(unittest.TestCase):
             str(ROOT / "scripts/plop.paper.config.yaml"), str(ROOT)
         )
 
+    def test_author_transport_uses_canonical_title_and_lualatex(self):
+        args = self.builder._build_pandoc_arguments(
+            ROOT / "scripts/template.tex", Path("candidate.pdf"), ""
+        )
+        self.assertIn("--pdf-engine-opt=-lualatex", args)
+        self.assertIn("title=Circle3 - Three Guiding Moves for Leading Difficult Change", args)
+        self.assertIn("framing_title=Circle3", args)
+        self.assertIn("framing_subtitle=Three Guiding Moves for Leading Difficult Change", args)
+
     def test_markdown_and_toc_keep_anchor_collisions_and_section_order(self):
         markdown, toc = self.builder._build_markdown_for_pandoc(
             [],
@@ -303,6 +326,10 @@ class PaperMarkdownAssemblyTests(unittest.TestCase):
         markdown, variables, target = render.call_args.args
         self.assertEqual((markdown, target), ("# Introduction", output))
         self.assertEqual(variables["email"], metadata["email"])
+        self.assertEqual(
+            variables["title"], "Circle3 - Three Guiding Moves for Leading Difficult Change"
+        )
+        self.assertEqual(variables["short_title"], "Circle3")
 
 
 if __name__ == "__main__":

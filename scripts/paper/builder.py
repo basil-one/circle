@@ -1,18 +1,4 @@
-"""
-Circle3 PDF Builder (Multi-Pattern)
-
-Generates a publication-ready PDF with the existing Circle3 styling:
-- Cover (template-driven)
-- Abstract (template-driven)
-- Pattern sections (data-driven)
-  - Optional full-page "section intro" image per section (e.g. moves.png, lenses.png)
-  - A full-page, full-width image before each pattern (as today)
-  - Cleaned pattern markdown content
-- Conclusion (template-driven)
-
-The framing + conclusion sections remain fully template-driven; this script only
-builds the *body* content that pandoc injects into the LaTeX template.
-"""
+"""Render the shared Circle3 manuscript in the Author or Academic edition."""
 
 import argparse
 import json
@@ -21,15 +7,15 @@ import re
 import shutil
 import subprocess
 import sys
-import tempfile
 import textwrap
 from pathlib import Path
 from typing import Any, Dict, List, Tuple, Union
 from urllib.parse import urlparse
 
-from scripts.common.paper_editions import filename
+from scripts.common.paper_editions import EDITIONS, ENGINES, OUTPUT_DIRECTORY, filename
 from scripts.paper.scholarly import (
     BIBLIOGRAPHY_MARKDOWN,
+    full_title,
     latex_citations,
     latex_environment,
     reveal_citations,
@@ -213,6 +199,13 @@ class CirclePDFBuilder:
             with open(self.config_path, "r", encoding="utf-8") as f:
                 content = f.read()
             config = simple_yaml_load(content)
+            retired = config.keys() & {"output", "pdf_engine", "root_url"}
+            if retired:
+                raise ValueError(
+                    f"Unsupported configuration keys: {', '.join(sorted(retired))}. "
+                    "Select an edition and optionally --output-directory. "
+                    "The paper site URL comes from metadata.url."
+                )
 
             logger.info("Configuration loaded successfully")
             return config
@@ -276,11 +269,6 @@ class CirclePDFBuilder:
 
     def _get_root_url(self) -> str:
         """Return the root URL used to absolutize site-relative links."""
-        root_url = str(self.config.get("root_url") or "").strip().rstrip("/")
-        if root_url:
-            return root_url
-
-        # Strict: metadata.url is required.
         return self._require_config_str("metadata", "url").rstrip("/")
 
     def _get_framing_abstract_toc_settings(self) -> Tuple[str, str, bool]:
@@ -298,21 +286,6 @@ class CirclePDFBuilder:
         include_in_toc = self._parse_bool(framing.get("include_abstract_in_toc"), default=False)
 
         return label, anchor, include_in_toc
-
-    def _get_pdf_engine(self) -> str:
-        """Return the configured Author engine or the Academic pdfLaTeX engine."""
-        if self.edition == "academic":
-            return "pdflatex"
-        output_cfg = self.config.get("output")
-        if not isinstance(output_cfg, dict):
-            raise ValueError("Config section 'output' must be a mapping/object")
-
-        engine = (
-            str(self.config.get("pdf_engine") or "")
-            or str(output_cfg.get("pdf_engine") or "")
-            or "lualatex"
-        )
-        return engine
 
     def _require_config_str(self, section: str, key: str) -> str:
         cfg = self.config.get(section)
@@ -478,7 +451,7 @@ class CirclePDFBuilder:
             logger.error("Latexmk and BibTeX are required to build the bibliography.")
             return False
 
-        pdf_engine = self._get_pdf_engine()
+        pdf_engine = ENGINES[self.edition]
         if shutil.which(pdf_engine) is None:
             logger.error(
                 f"PDF engine '{pdf_engine}' is not installed. Install a TeX distribution "
@@ -821,56 +794,32 @@ class CirclePDFBuilder:
         self,
         image_path: str,
         *,
-        anchor: str | None = None,
-        marker_kicker: str | None = None,
-        marker_title: str | None = None,
+        anchor: str,
         prepend_page_break: bool,
     ) -> str:
         r"""A full-page image (centered), emitted as a Pandoc raw LaTeX block.
 
         The linked group gives assistive readers the corresponding figure.
         """
-        if not image_path:
-            return ""
-
         lines: List[str] = []
         if prepend_page_break:
             lines.append(r"\newpage")
 
         # Match the template's approach on other image-only pages.
         lines.append(r"\thispagestyle{empty}")
-        if anchor:
-            lines.append(r"\tagstructbegin{tag=Div}")
-            lines.append(rf"\MakeLinkTarget*{{{anchor}}}\label{{{anchor}}}")
-
-        kicker = str(marker_kicker or "").strip()
-        marker = str(marker_title or "").strip()
-        if kicker or marker:
-            safe_kicker = self._escape_latex_text(kicker)
-            safe_marker = self._escape_latex_text(marker)
-            lines.extend(
-                [
-                    r"\vspace*{1.5em}",
-                    r"\begin{center}",
-                    rf"{{\large\textbf{{{safe_kicker}}}}}" if safe_kicker else "",
-                    rf"{{\large\textbf{{{safe_marker}}}}}" if safe_marker else "",
-                    r"\end{center}",
-                    r"\vspace*{0.5em}",
-                ]
-            )
-            lines = [ln for ln in lines if ln != ""]
-
         lines.extend(
             [
+                r"\tagstructbegin{tag=Div}",
+                rf"\MakeLinkTarget*{{{anchor}}}\label{{{anchor}}}",
                 r"\vspace*{\fill}",
                 r"\begin{center}",
                 rf"\CircleThreeImage[alt={{{self._illustration_alt(image_path)}}}]{{\textwidth}}{{{image_path}}}",
                 r"\end{center}",
+                r"\tagstructend",
+                r"\vspace*{\fill}",
+                r"\newpage",
             ]
         )
-        if anchor:
-            lines.append(r"\tagstructend")
-        lines.extend((r"\vspace*{\fill}", r"\newpage"))
 
         return "```{=latex}\n" + "\n".join(lines) + "\n```"
 
@@ -1023,7 +972,6 @@ class CirclePDFBuilder:
         ]
         return {
             "title": section_title,
-            "toc_label": section_title,
             "anchor": section_anchor,
             "intro_image": section_intro_image,
             "is_appendix": is_appendix,
@@ -1061,17 +1009,13 @@ class CirclePDFBuilder:
         image: str,
         anchor: str,
         page_break_needed: bool,
-        *,
-        appendix: bool = False,
     ) -> None:
         if image:
-            image_options = {"marker_kicker": "", "marker_title": ""} if appendix else {}
             chunks.append(
                 self._latex_full_width_image_page(
                     image,
                     anchor=anchor,
                     prepend_page_break=page_break_needed,
-                    **image_options,
                 )
             )
         else:
@@ -1134,7 +1078,6 @@ class CirclePDFBuilder:
                 str(section.get("intro_image") or "").strip(),
                 str(section["anchor"]),
                 page_break_needed,
-                appendix=appendix,
             )
             page_break_needed = self._render_pdf_patterns(
                 chunks, section.get("patterns", []), permalink_to_anchor, appendix=appendix
@@ -1148,23 +1091,12 @@ class CirclePDFBuilder:
         permalink_to_anchor: Dict[str, str],
         page_break_needed: bool,
     ) -> None:
-        appendix_divider_emitted = False
-        for section in sections:
-            if not appendix_divider_emitted:
-                chunks.append(
-                    self._latex_minimal_appendix_divider_page(prepend_page_break=page_break_needed)
-                )
-                page_break_needed = False
-                appendix_divider_emitted = True
-            self._append_pdf_anchor(
-                chunks,
-                str(section.get("intro_image") or "").strip(),
-                str(section["anchor"]),
-                page_break_needed,
-                appendix=True,
+        if sections:
+            chunks.append(
+                self._latex_minimal_appendix_divider_page(prepend_page_break=page_break_needed)
             )
-            page_break_needed = self._render_pdf_patterns(
-                chunks, section.get("patterns", []), permalink_to_anchor, appendix=True
+            self._render_pdf_sections(
+                chunks, sections, permalink_to_anchor, page_break_needed=False, appendix=True
             )
 
     def _append_pdf_markdown(
@@ -1519,8 +1451,9 @@ class CirclePDFBuilder:
 
     def _build_pandoc_arguments(
         self, template_path: Path, output_path: Path, short_toc: str
-    ) -> Tuple[List[str], Dict[str, Any], str, str]:
+    ) -> List[str]:
         title = self._require_config_str("metadata", "title")
+        subtitle = self._require_config_str("metadata", "subtitle")
         author = self._require_config_str("metadata", "author")
         date = self._require_config_str("metadata", "date")
         metadata = self.config.get("metadata")
@@ -1540,13 +1473,9 @@ class CirclePDFBuilder:
         framing = self.config.get("framing")
         if not isinstance(framing, dict):
             raise ValueError("Config section 'framing' must be a mapping/object")
-        conclusion = self.config.get("conclusion")
-        if not isinstance(conclusion, dict):
-            raise ValueError("Config section 'conclusion' must be a mapping/object")
 
         framing_abstract_label, framing_toc_label = self._get_framing_labels()
         copyright_notice = self._get_copyright_notice()
-        conclusion_title, conclusion_anchor = self._get_conclusion_meta()
         abstract_anchor = self._latex_id(
             self._require_config_str("framing", "abstract_anchor"), default="abstract"
         )
@@ -1554,16 +1483,8 @@ class CirclePDFBuilder:
         framing_abstract = self._markdown_to_latex(
             self._get_markdown_content(framing, inline_key="abstract", file_key="abstract_file")
         )
-        conclusion_main = self._markdown_to_latex(
-            self._get_markdown_content(
-                conclusion, inline_key="main_text", file_key="main_text_file"
-            )
-        )
         framing_abstract = self._replace_unicode_arrows(framing_abstract)
-        conclusion_main = self._replace_unicode_arrows(conclusion_main)
 
-        framing_title = self._require_dict_str(framing, "title", context="framing")
-        framing_subtitle = self._require_dict_str(framing, "subtitle", context="framing")
         images = self._require_dict_list(framing, "images", context="framing")
         if len(images) < 2:
             raise ValueError("framing.images must include at least 2 images")
@@ -1573,10 +1494,7 @@ class CirclePDFBuilder:
             raise ValueError("Missing required config value: framing.images[0]")
         if not framing_image_2:
             raise ValueError("Missing required config value: framing.images[1]")
-        conclusion_image = str(conclusion.get("image") or "").strip()
 
-        engine = self._get_pdf_engine()
-        engine_option = "-pdf" if engine == "pdflatex" else f"-{engine}"
         args = [
             "pandoc",
             "--from",
@@ -1586,9 +1504,10 @@ class CirclePDFBuilder:
             "--template",
             str(template_path),
             "--pdf-engine=latexmk",
-            f"--pdf-engine-opt={engine_option}",
+            "--pdf-engine-opt=-norc",
+            f"--pdf-engine-opt=-{ENGINES['author']}",
             "-V",
-            "title=" + str(title),
+            "title=" + full_title(metadata),
             "-V",
             "author=" + str(author),
             "-V",
@@ -1602,9 +1521,9 @@ class CirclePDFBuilder:
             "-V",
             "url=" + str(url),
             "-V",
-            "framing_title=" + framing_title,
+            "framing_title=" + title,
             "-V",
-            "framing_subtitle=" + framing_subtitle,
+            "framing_subtitle=" + subtitle,
             "-V",
             "framing_abstract_label=" + framing_abstract_label,
             "-V",
@@ -1623,19 +1542,11 @@ class CirclePDFBuilder:
             "framing_alt_2=" + self._illustration_alt(framing_image_2),
             "-V",
             "short_toc=" + (short_toc or ""),
-            "-V",
-            "conclusion_title=" + conclusion_title,
-            "-V",
-            "conclusion_anchor=" + conclusion_anchor,
-            "-V",
-            "conclusion_image=" + conclusion_image,
-            "-V",
-            "conclusion_main=" + conclusion_main,
             "--output",
             str(output_path),
         ]
         self._append_optional_pandoc_arguments(args, keywords_lines, copyright_notice)
-        return args, framing, framing_abstract, conclusion_main
+        return args
 
     def _build_academic(self, markdown_content, output_path):
         from scripts.paper.academic import build
@@ -1647,9 +1558,9 @@ class CirclePDFBuilder:
         )
         variables = {
             **{key: str(value) for key, value in self.config["proceedings"].items()},
-            "title": self._escape_latex_text(metadata["title"]),
+            "title": self._escape_latex_text(full_title(metadata)),
             "author": self._escape_latex_text(metadata["author"]),
-            "short_title": self._escape_latex_text(framing["title"]),
+            "short_title": self._escape_latex_text(metadata["title"]),
             "language": self._require_config_str("metadata", "language"),
             "email": metadata["email"],
             "keywords": self._escape_latex_text(", ".join(metadata["keywords"])),
@@ -1672,14 +1583,9 @@ class CirclePDFBuilder:
                 logger.error(f"LaTeX template not found: {template_path}")
                 return False
 
-            args, framing, abstract, conclusion_main = self._build_pandoc_arguments(
-                template_path, output_path, short_toc
-            )
+            args = self._build_pandoc_arguments(template_path, output_path, short_toc)
             logger.info("Calling pandoc with custom template")
             logger.info(f"Template: {template_path}")
-            logger.info(f"Framing title: {framing.get('title', 'MISSING')}")
-            logger.info(f"Abstract length: {len(abstract)} chars")
-            logger.info(f"Main text length: {len(conclusion_main)} chars")
             logger.info(f"Output file: {output_path}")
 
             result = subprocess.run(
@@ -1705,7 +1611,7 @@ class CirclePDFBuilder:
             logger.error(f"Error calling pandoc: {error}")
             return False
 
-    def build(self) -> bool:
+    def build(self, output_directory: Path | None = None) -> bool:
         """Execute the PDF building pipeline."""
         logger.info("Starting Circle3 multi-pattern PDF build pipeline")
 
@@ -1780,34 +1686,11 @@ class CirclePDFBuilder:
             logger.error("Configuration error: %s", e)
             return False
 
-        # Save intermediate markdown for inspection (to /tmp)
-        debug_md_path = (
-            Path(tempfile.gettempdir())
-            / f"{self.config_path.stem}.{self.edition}.debug-intermediate.md"
-        )
-        try:
-            with open(debug_md_path, "w", encoding="utf-8") as f:
-                f.write(markdown_content)
-            logger.info(f"Intermediate markdown saved for inspection: {debug_md_path}")
-        except Exception as e:
-            logger.warning(f"Could not save intermediate markdown: {e}")
-
         # Step 3: Generate PDF
         logger.info("Step 3: Generating PDF with custom template...")
-        output_cfg = self.config.get("output")
-        if not isinstance(output_cfg, dict):
-            raise ValueError("Config section 'output' must be a mapping/object")
-
-        output_filename = self._require_dict_str(output_cfg, "filename", context="output")
-        output_dir = self._require_dict_str(output_cfg, "directory", context="output")
-
-        out_dir_path = Path(output_dir)
-        if not out_dir_path.is_absolute():
-            out_dir_path = (self.root_dir / out_dir_path).resolve()
-
-        if self.edition == "academic":
-            output_filename = filename(self.edition)
-        output_path = out_dir_path / output_filename
+        output_path = (output_directory or self.root_dir / OUTPUT_DIRECTORY) / filename(
+            self.edition
+        )
 
         output_path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -1829,15 +1712,15 @@ def main() -> None:
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("config", type=Path)
-    parser.add_argument("--edition", choices=("author", "academic"), default="author")
-    parser.add_argument("--output-directory", type=Path)
+    parser.add_argument("--edition", choices=EDITIONS, default="author")
+    parser.add_argument(
+        "--output-directory", type=Path, help="override the PDF destination directory"
+    )
     args = parser.parse_args()
     builder = CirclePDFBuilder(
         str(args.config.resolve()), str(workspace_root), edition=args.edition
     )
-    if args.output_directory:
-        builder.config["output"]["directory"] = str(args.output_directory.resolve())
-    success = builder.build()
+    success = builder.build(args.output_directory.resolve() if args.output_directory else None)
 
     raise SystemExit(0 if success else 1)
 
