@@ -74,6 +74,16 @@ def command(*args, payload=None, allowed=(0,)):
 
 
 def git(*args):
+    if args[0] == "push":
+        # Supply the workflow credential only to trusted publication Git commands.
+        return command(
+            "git",
+            "-c",
+            "credential.helper=",
+            "-c",
+            "credential.helper=!gh auth git-credential",
+            *args,
+        ).stdout.strip()
     return command("git", *args).stdout.strip()
 
 

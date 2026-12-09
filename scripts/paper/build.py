@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -10,7 +11,8 @@ from tempfile import TemporaryDirectory
 
 from scripts.common.paper_editions import EDITIONS, filename
 from scripts.paper.accessibility import check_verapdf, inspect_pdf
-from scripts.paper.check_content import BUILD_PDF
+from scripts.paper.builder import CirclePDFBuilder
+from scripts.paper.check_editions import CAPABILITIES, run_capability
 
 CONFIG = "scripts/plop.paper.config.yaml"
 OUTPUT = Path("assets/pdfs")
@@ -26,6 +28,11 @@ def first_line(command):
     return subprocess.check_output(command, text=True, timeout=30).splitlines()[0]
 
 
+def sha256(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
 def build_edition(edition, evidence, provenance, config):
     name = filename(edition)
     with TemporaryDirectory(prefix="circle-paper-", dir=OUTPUT) as directory:
@@ -33,7 +40,8 @@ def build_edition(edition, evidence, provenance, config):
         subprocess.run(
             [
                 sys.executable,
-                "scripts/build-pdf.py",
+                "-m",
+                "scripts.paper.builder",
                 CONFIG,
                 "--edition",
                 edition,
@@ -50,39 +58,76 @@ def build_edition(edition, evidence, provenance, config):
             "edition": edition,
             "engine": first_line(TOOLS[edition]),
             "filename": name,
-            "sha256": hashlib.sha256(pdf.read_bytes()).hexdigest(),
+            "sha256": sha256(pdf),
             "inspection": inspection,
         }
         (evidence / f"{edition}-provenance.json").write_text(
             json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
         )
         pdf.replace(OUTPUT / name)
+        return data["sha256"]
+
+
+def verify_preview(evidence, provenance, verified):
+    outcomes = {
+        capability: run_capability(capability, evidence)["editions"] for capability in CAPABILITIES
+    }
+    artifacts = {}
+    for edition, digest in verified.items():
+        name = filename(edition)
+        if sha256(OUTPUT / name) != digest:
+            raise ValueError(f"{name} changed during preview verification")
+        artifacts[edition] = {
+            "filename": name,
+            "sha256": digest,
+            "accessibility": "passed",
+            **{capability: results[edition] for capability, results in outcomes.items()},
+        }
+    report = {"source_commit": provenance["source_commit"], "artifacts": artifacts}
+    (evidence / "paper-review-report.json").write_text(
+        json.dumps(report, indent=2) + "\n", encoding="utf-8"
+    )
+    return all(
+        status in {"passed", "advisory"}
+        for results in outcomes.values()
+        for status in results.values()
+    )
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--edition", choices=(*EDITIONS, "both"), default="author")
+    parser.add_argument(
+        "--verify-preview",
+        action="store_true",
+        help="also run content, link and rendering checks on the preview bytes",
+    )
     args = parser.parse_args()
+    if args.verify_preview and args.edition != "both":
+        parser.error("--verify-preview requires --edition both")
     editions = EDITIONS if args.edition == "both" else (args.edition,)
     OUTPUT.mkdir(parents=True, exist_ok=True)
     for edition in editions:
         (OUTPUT / filename(edition)).unlink(missing_ok=True)
     evidence = OUTPUT / "evidence"
     evidence.mkdir(exist_ok=True)
-    config = BUILD_PDF.CirclePDFBuilder(CONFIG).config
+    if args.verify_preview:
+        (evidence / "paper-review-report.json").unlink(missing_ok=True)
+    config = CirclePDFBuilder(CONFIG).config
     provenance = {
         "source_commit": first_line(["git", "rev-parse", "HEAD"]),
         "dirty": bool(subprocess.check_output(["git", "status", "--porcelain"], text=True)),
         "tex_live_snapshot": "2026-12-08",
+        "toolchain_fingerprint": os.environ["CIRCLE_PAPER_TOOLCHAIN_FINGERPRINT"],
         "pandoc": first_line(TOOLS["pandoc"]),
         "validator": first_line(TOOLS["validator"]),
     }
-    results = {}
+    results, verified = {}, {}
     for edition in editions:
         for suffix in ("provenance", "verapdf"):
             (evidence / f"{edition}-{suffix}.json").unlink(missing_ok=True)
         try:
-            build_edition(edition, evidence, provenance, config)
+            verified[edition] = build_edition(edition, evidence, provenance, config)
             results[edition] = "passed"
         except (
             OSError,
@@ -99,7 +144,11 @@ def main():
     (OUTPUT / "paper-build-report.json").write_text(
         json.dumps({**provenance, "editions": results}) + "\n", encoding="utf-8"
     )
-    return int("failed" in results.values())
+    if "failed" in results.values():
+        return 1
+    if args.verify_preview:
+        return int(not verify_preview(evidence, provenance, verified))
+    return 0
 
 
 if __name__ == "__main__":

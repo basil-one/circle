@@ -34,6 +34,8 @@ jobs:
       - name: Check configured paper content
         id: content
         run: python3 -m scripts.paper.check_editions content "$RUNNER_TEMP"
+      - name: Test edition evidence handling
+        run: python3 -m unittest discover -s tests/paper -p 'test_editions.py' -v
       - name: Test content checks on generated PDF
         id: tests
         if: ${{ always() && steps.build.outcome == 'success' }}

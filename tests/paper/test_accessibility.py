@@ -3,9 +3,10 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
-from scripts.paper import accessibility, check_content
+from scripts.paper import accessibility, build
+from scripts.paper.builder import CirclePDFBuilder
 
 
 class PDFValidationTests(unittest.TestCase):
@@ -35,8 +36,86 @@ class PDFValidationTests(unittest.TestCase):
                         finally:
                             details[field] = 0
 
+    def test_metadata_values_must_be_in_the_correct_properties(self):
+        config = {
+            "metadata": {
+                "title": "Example",
+                "author": "Example Author",
+                "language": "en",
+                "keywords": ["one", "two"],
+            },
+            "framing": {
+                "copyright_notice": {
+                    "year": 2026,
+                    "holder": "Example Author",
+                    "license_name": "CC BY-SA 4.0",
+                    "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+                }
+            },
+        }
+        xml = """<x:xmpmeta xmlns:x="adobe:ns:meta/"
+          xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+          xmlns:dc="http://purl.org/dc/elements/1.1/"
+          xmlns:xmpRights="http://ns.adobe.com/xap/1.0/rights/">
+          <rdf:RDF><rdf:Description>
+            <dc:title><rdf:Alt><rdf:li xml:lang="x-default">Example</rdf:li></rdf:Alt></dc:title>
+            <dc:creator><rdf:Seq><rdf:li>Example Author</rdf:li></rdf:Seq></dc:creator>
+            <dc:language><rdf:Bag><rdf:li>en</rdf:li></rdf:Bag></dc:language>
+            <dc:subject><rdf:Bag><rdf:li>one</rdf:li><rdf:li>two</rdf:li></rdf:Bag></dc:subject>
+            <dc:rights><rdf:Alt><rdf:li xml:lang="x-default">© 2026 Example Author. Original
+            content licensed under CC BY-SA 4.0.</rdf:li></rdf:Alt></dc:rights>
+            <xmpRights:WebStatement>https://creativecommons.org/licenses/by-sa/4.0/</xmpRights:WebStatement>
+          </rdf:Description></rdf:RDF>
+        </x:xmpmeta>"""
+        metadata = Mock()
+        reader = Mock(root_object={"/Metadata": metadata})
+        metadata.get_data.return_value = xml.encode()
+        accessibility.check_metadata(reader, config, "author")
+        for source, other in (
+            ("dc:creator", "dc:contributor"),
+            ("xmpRights:WebStatement", "dc:relation"),
+        ):
+            with self.subTest(property=source), self.assertRaisesRegex(ValueError, "XMP property"):
+                metadata.get_data.return_value = xml.replace(source, other).encode()
+                accessibility.check_metadata(reader, config, "author")
+
+    def test_type_3_is_rejected_even_with_unicode_mapping(self):
+        report = "Font report header\n------------------\nExample Type 3 Custom yes yes yes 1 0\n"
+        with self.assertRaisesRegex(ValueError, "Type 3"):
+            accessibility.check_fonts(report, "author.pdf")
+        self.assertEqual(
+            accessibility.check_fonts(report.replace("Type 3", "Type 1"), "author.pdf"), 1
+        )
+
+    def test_review_report_binds_the_checked_sha_and_keeps_advisories(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory)
+            pdf = output / "5-basil.pdf"
+            pdf.write_bytes(b"built and validated")
+            verified = {"academic": build.sha256(pdf)}
+            results = [
+                {"editions": {"academic": status}} for status in ("passed", "advisory", "passed")
+            ]
+            source = {"source_commit": "a" * 40}
+            with (
+                patch.object(build, "OUTPUT", output),
+                patch.object(build, "run_capability", side_effect=results),
+            ):
+                self.assertTrue(build.verify_preview(output, source, verified))
+            report = json.loads((output / "paper-review-report.json").read_text())
+            self.assertEqual(report["source_commit"], source["source_commit"])
+            self.assertEqual(report["artifacts"]["academic"]["sha256"], verified["academic"])
+            self.assertEqual(report["artifacts"]["academic"]["links"], "advisory")
+            pdf.write_bytes(b"different bytes")
+            with (
+                patch.object(build, "OUTPUT", output),
+                patch.object(build, "run_capability", side_effect=results),
+                self.assertRaisesRegex(ValueError, "changed during preview verification"),
+            ):
+                build.verify_preview(output, source, verified)
+
     def test_actual_pdfs_expose_required_structure_and_fonts(self):
-        config = check_content.BUILD_PDF.CirclePDFBuilder("scripts/plop.paper.config.yaml").config
+        config = CirclePDFBuilder("scripts/plop.paper.config.yaml").config
         for edition in ("author", "academic"):
             with self.subTest(edition=edition):
                 pdf = os.environ.get(f"PAPER_{edition.upper()}_PDF_PATH")

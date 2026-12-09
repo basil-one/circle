@@ -1,4 +1,3 @@
-import importlib.util
 import os
 import subprocess
 import sys
@@ -7,10 +6,9 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from scripts.paper import builder as BUILD_PDF
+
 ROOT = Path(__file__).resolve().parents[2]
-SPEC = importlib.util.spec_from_file_location("build_pdf", ROOT / "scripts/build-pdf.py")
-BUILD_PDF = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(BUILD_PDF)
 
 
 class CopyrightNoticeConfigTests(unittest.TestCase):
