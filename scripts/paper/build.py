@@ -72,9 +72,7 @@ def main():
     config = BUILD_PDF.CirclePDFBuilder(CONFIG).config
     provenance = {
         "source_commit": first_line(["git", "rev-parse", "HEAD"]),
-        "dirty": bool(
-            subprocess.check_output(["git", "status", "--porcelain"], text=True)
-        ),
+        "dirty": bool(subprocess.check_output(["git", "status", "--porcelain"], text=True)),
         "tex_live_snapshot": "2026-12-08",
         "pandoc": first_line(TOOLS["pandoc"]),
         "validator": first_line(TOOLS["validator"]),

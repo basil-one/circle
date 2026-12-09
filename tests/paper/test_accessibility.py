@@ -36,9 +36,7 @@ class PDFValidationTests(unittest.TestCase):
                             details[field] = 0
 
     def test_actual_pdfs_expose_required_structure_and_fonts(self):
-        config = check_content.BUILD_PDF.CirclePDFBuilder(
-            "scripts/plop.paper.config.yaml"
-        ).config
+        config = check_content.BUILD_PDF.CirclePDFBuilder("scripts/plop.paper.config.yaml").config
         for edition in ("author", "academic"):
             with self.subTest(edition=edition):
                 pdf = os.environ.get(f"PAPER_{edition.upper()}_PDF_PATH")
