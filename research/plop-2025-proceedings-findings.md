@@ -97,10 +97,12 @@ Its `integrated-prototype/academic-provenance.json` records:
 The archived `academic-verapdf.json` reports a PDF/UA-2 + Tagged PDF profile,
 1,728 passed rules, zero failed rules, 190,587 passed checks and zero failed
 checks. This is machine validation, not manual assessment of reading order,
-descriptions, keyboard navigation, or screen-reader usability. In this session
-the archived PDF bytes were independently inspected with Poppler 24.02.0:
-20 pages; 10 embedded, Unicode-mapped Type 1 fonts; no Type 3 fonts. Local
-veraPDF was not available, so the archived validation report was not rerun.
+descriptions, keyboard navigation, or screen-reader usability. The separate
+prototype investigation reports independent inspection of the archived PDF
+bytes with Poppler 24.02.0: 20 pages; 10 embedded, Unicode-mapped Type 1 fonts;
+no Type 3 fonts. That inspection could not be repeated in this session because
+the archived PDF bytes are not present locally. Local veraPDF was not
+available, so the archived validation report was not rerun.
 
 There is an important provenance caveat. The archived provenance file names
 `ff561add...` as the PDF's source commit, but the separate probe/evidence
