@@ -67,32 +67,39 @@ tlpdbopt_install_docfiles 0
 tlpdbopt_install_srcfiles 0
 EOF
 # Feed the verified index to both TeX Live commands, including the plain-index fallback.
-# TeX Live still verifies the signature on the uncompressed index and checks package containers.
+# Keep TeX Live's native curl prefetch and signature and package verification.
 xz -dc texlive.tlpdb.xz >texlive.tlpdb
-cat >texlive-download <<'EOF'
+mkdir tex-bin
+export CIRCLE_REAL_CURL="$(command -v curl)"
+cat >tex-bin/curl <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
-shift # TeX Live prepends the configured -- argument.
-case "$2" in
-  "$CIRCLE_TEX_REPOSITORY/tlpkg/texlive.tlpdb.xz") cp "$CIRCLE_TEX_INDEX.xz" "$1" ;;
-  "$CIRCLE_TEX_REPOSITORY/tlpkg/texlive.tlpdb") cp "$CIRCLE_TEX_INDEX" "$1" ;;
-  *) curl --fail --silent --show-error --location --retry 3 --output "$1" "$2" ;;
+args=("$@")
+case "${args[-1]}" in
+  "$CIRCLE_TEX_REPOSITORY/tlpkg/texlive.tlpdb.xz") args[-1]="file://$CIRCLE_TEX_INDEX.xz" ;;
+  "$CIRCLE_TEX_REPOSITORY/tlpkg/texlive.tlpdb") args[-1]="file://$CIRCLE_TEX_INDEX" ;;
+  *) exec "$CIRCLE_REAL_CURL" "$@" ;;
 esac
+"$CIRCLE_REAL_CURL" "${args[@]}"
+touch "$CIRCLE_TEX_INDEX.used"
 EOF
-chmod +x texlive-download
-unset TEXLIVE_DOWNLOADER
-export TEXLIVE_DOWNLOAD_PROGRAM="$work/texlive-download" TEXLIVE_DOWNLOAD_ARGS=--
+chmod +x tex-bin/curl
+tex_path="$work/tex-bin:$destination/texlive/bin/x86_64-linux:$PATH"
+unset TEXLIVE_PREFER_OWN
+export TEXLIVE_DOWNLOADER=curl
 export CIRCLE_TEX_INDEX="$work/texlive.tlpdb" CIRCLE_TEX_REPOSITORY="$snapshot"
 installer=$(find . -maxdepth 2 -type f -name install-tl -print -quit)
-perl "$installer" -verify-downloads -profile texlive.profile -repository "$snapshot"
-export PATH="$destination/texlive/bin/x86_64-linux:$PATH"
-tlmgr --verify-repo=all --repository "$snapshot" install \
+PATH="$tex_path" perl "$installer" -verify-downloads -profile texlive.profile -repository "$snapshot"
+test -f "$CIRCLE_TEX_INDEX.used"
+rm "$CIRCLE_TEX_INDEX.used"
+PATH="$tex_path" tlmgr --verify-repo=all --repository "$snapshot" install \
   collection-latexrecommended collection-luatex \
   latexmk latex-lab tagpdf pdfmanagement pgf needspace parskip bookmark ec \
   libertine inconsolata newtx cmap xkeyval xstring totpages booktabs caption \
   comment environ etoolbox fancyhdr figureversions float footmisc fontaxes hyperxmp \
   microtype ncctools lualibs luatexbase natbib setspace textcase titlesec upquote \
   xcolor geometry enumitem fontspec framed zref preprint pbalance
+test -f "$CIRCLE_TEX_INDEX.used"
 
 download https://github.com/jgm/pandoc/releases/download/3.1.11.1/pandoc-3.1.11.1-linux-amd64.tar.gz 07635f6953201ee261bf90e821b8fe36c045e5a6fbae2ae6b1c2127715432942 pandoc.tar.gz
 tar -xzf pandoc.tar.gz -C "$destination"

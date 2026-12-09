@@ -15,8 +15,8 @@ bash scripts/build-paper-pdf.sh --edition both     # Quality Gate and editorial 
 ```
 
 The bootstrap supplies the SHA-256-pinned TeX Live index to both TeX Live
-commands. TeX Live verifies the repository signature and checks package
-containers against the index. The bootstrap also verifies the installer,
+commands. TeX Live fetches packages in parallel, verifies the repository
+signature and checks the package containers against the index. The bootstrap also verifies the installer,
 Pandoc, Author fonts, veraPDF 1.30.4 and the hash-locked Python wheel. It caches
 installations under a fingerprint of the bootstrap and Python requirements
 in `CIRCLE_PAPER_TOOLS` when set, or the runner/user cache otherwise. It checks
@@ -43,8 +43,9 @@ Integrity on the exact verified outputs before uploading the
 reports and `evidence/paper-review-report.json`, which ties the checks to the
 source SHA and each PDF's SHA-256. A link advisory remains visible in the report.
 
-For a submission handoff, confirm the source SHA matches the revision approved
-for submission and review its Quality Gate results. Compare `sha256sum 5-basil.pdf`
+For a submission handoff, confirm the report records a clean checkout, check its
+source SHA against the revision approved for submission, and review its Quality Gate
+results. Compare `sha256sum 5-basil.pdf`
 with the Academic entry in `paper-review-report.json`, review the exact PDF and
 its check results, and record the source SHA, checksum and preview run link with
 the editorial approval. Use those approved bytes for human submission. The
