@@ -284,6 +284,15 @@ class PaperMarkdownAssemblyTests(unittest.TestCase):
         self.assertIn("framing_title=Circle3", args)
         self.assertIn("framing_subtitle=Three Guiding Moves for Leading Difficult Change", args)
 
+    def test_author_requires_the_conclusion_illustration(self):
+        del self.builder.config["conclusion"]["image"]
+        with (
+            patch.object(self.builder, "_check_dependencies", return_value=True),
+            self.assertLogs(BUILD_PDF.logger, level="ERROR") as log,
+        ):
+            self.assertFalse(self.builder.build())
+        self.assertIn("conclusion.image", log.output[0])
+
     def test_markdown_and_toc_keep_anchor_collisions_and_section_order(self):
         markdown, toc = self.builder._build_markdown_for_pandoc(
             [],
@@ -298,11 +307,11 @@ class PaperMarkdownAssemblyTests(unittest.TestCase):
             include_back_matter_in_toc=True,
             discussion_title="Discussion",
             discussion_anchor="discussion",
-            discussion_image="",
+            discussion_image=self.builder.config["discussion"]["image"],
             discussion_main_markdown="Discussion text",
             conclusion_title="Conclusion",
             conclusion_anchor="conclusion",
-            conclusion_image="",
+            conclusion_image=self.builder.config["conclusion"]["image"],
             conclusion_main_markdown="Conclusion text",
         )
 

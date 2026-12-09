@@ -3,7 +3,8 @@
 set -euo pipefail
 destination=$(realpath -m "$1")
 requirements="$(cd "$(dirname "$0")" && pwd)/requirements-links.txt"
-snapshot=https://texlive.info/tlnet-archive/2026/12/08/tlnet
+snapshot_date=2026-12-08
+snapshot="https://texlive.info/tlnet-archive/${snapshot_date//-//}/tlnet"
 mkdir -p "$destination"
 exec 9>"$destination/install.lock"
 flock 9
@@ -32,7 +33,7 @@ for tool in pdfinfo pdffonts pdftotext pdftoppm java gpg; do
     break
   fi
 done
-if [[ -f "$destination/.complete" ]] && installed; then
+if [[ -f "$destination/.complete" && $(<"$destination/.complete") == "$snapshot_date" ]] && installed; then
   printf '%s\n' "Reusing verified paper prerequisites at $destination"
   exit 0
 fi
@@ -118,4 +119,4 @@ unzip -q verapdf.zip
 python3 -m venv "$destination/python"
 "$destination/python/bin/python" -m pip install --require-hashes --only-binary=:all: -r "$requirements"
 installed
-touch "$destination/.complete"
+printf '%s\n' "$snapshot_date" >"$destination/.complete"

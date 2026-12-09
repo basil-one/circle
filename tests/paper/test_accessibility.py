@@ -116,6 +116,26 @@ class PDFValidationTests(unittest.TestCase):
             ):
                 build.verify_preview(output, source, verified)
 
+    def test_rebuild_invalidates_reports_for_replaced_pdfs(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory)
+            review = output / "evidence" / "paper-review-report.json"
+            review.parent.mkdir()
+            report = output / "paper-build-report.json"
+            for path in (review, report):
+                path.write_text("from a previous build")
+
+            with (
+                patch.object(build, "OUTPUT", output),
+                patch.object(build.sys, "argv", ["build", "--edition", "author"]),
+                patch.object(build, "first_line", side_effect=OSError("source unavailable")),
+                self.assertRaisesRegex(OSError, "source unavailable"),
+            ):
+                build.main()
+
+            self.assertFalse(review.exists())
+            self.assertFalse(report.exists())
+
     def test_actual_pdfs_expose_required_structure_and_fonts(self):
         config = CirclePDFBuilder("scripts/plop.paper.config.yaml").config
         for edition in ("author", "academic"):

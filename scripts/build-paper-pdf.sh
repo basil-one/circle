@@ -8,6 +8,8 @@ paper_tools="$cache/${pin%% *}"
 export CIRCLE_PAPER_TOOLCHAIN_FINGERPRINT="${pin%% *}"
 bootstrap_started=$SECONDS
 bash scripts/paper/install_toolchain.sh "$paper_tools"
+CIRCLE_PAPER_TEXLIVE_SNAPSHOT=$(<"$paper_tools/.complete")
+export CIRCLE_PAPER_TEXLIVE_SNAPSHOT
 printf 'Paper prerequisites ready in %s seconds.\n' "$((SECONDS - bootstrap_started))"
 export PATH="$paper_tools/pandoc-3.1.11.1/bin:$paper_tools/texlive/bin/x86_64-linux:$paper_tools/verapdf:$PATH"
 if [[ -n "${GITHUB_PATH:-}" ]]; then

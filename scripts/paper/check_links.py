@@ -35,7 +35,6 @@ ROOT = Path(__file__).resolve().parents[2]
 def paper_expectations(config: Path):
     builder = CirclePDFBuilder(str(config), str(ROOT))
     data = builder.config
-    framing = data["framing"]
     abstract_label, abstract, include_abstract = builder._get_framing_abstract_toc_settings()
     intro_text, intro_label, intro_anchor, include_intro = builder._get_body_intro()
     back_text, include_back = builder._get_body_back_matter()
@@ -89,7 +88,7 @@ def paper_expectations(config: Path):
         else None
     )
     return (
-        framing["toc_label"],
+        builder._require_config_str("framing", "toc_label"),
         toc,
         routes,
         builder._get_root_url(),
