@@ -9,7 +9,9 @@ from pathlib import Path
 
 from scripts.common.paper_editions import EDITIONS, filename
 
+CAPABILITIES = ("content", "links", "rendering")
 STATUS = {0: "passed", 1: "failed", 2: "incomplete", 3: "advisory"}
+PRIORITY = ("failed", "incomplete", "advisory", "passed")
 OUTPUTS = {
     "passed": "success",
     "failed": "failure",
@@ -18,66 +20,99 @@ OUTPUTS = {
 }
 
 
-def check_edition(capability, edition, directory):
-    pdf = f"assets/pdfs/{filename(edition)}"
-    report = directory / f"paper-{capability}-{edition}.json"
-    args = [sys.executable, "-m", f"scripts.paper.check_{capability}"]
-    if capability == "content":
-        args.append("scripts/plop.paper.config.yaml")
-    args.append(pdf)
-    if capability == "links":
-        args.extend(("--json-report", str(report), "--report", str(report.with_suffix(".md"))))
-    else:
-        args.extend(("--report", str(report)))
-    if capability != "rendering":
-        args.extend(("--edition", edition))
-    print(f"Checking {edition} edition ({capability}).", flush=True)
-    code = subprocess.run(args, check=False).returncode
-    return read_report(report, STATUS.get(code, "incomplete"))
+def unavailable(expected, error):
+    return {
+        "status": "failed" if expected == "failed" else "incomplete",
+        "findings": [f"Evidence unavailable ({error}). See the edition logs."],
+    }
 
 
 def read_report(path, expected):
     try:
         report = json.loads(path.read_text(encoding="utf-8"))
-        if report["status"] != expected or not isinstance(report["findings"], list):
+        if report["status"] != expected:
             raise ValueError("report disagrees with exit code")
+        findings = report["findings"]
+        if (
+            not isinstance(findings, list)
+            or any(not isinstance(item, str) or not item.strip() for item in findings)
+            or bool(findings) == (expected == "passed")
+        ):
+            raise ValueError("report findings are invalid for its status")
         return report
     except (OSError, ValueError, KeyError, TypeError) as error:
-        return {
-            "status": "failed" if expected == "failed" else "incomplete",
-            "findings": [f"Evidence unavailable ({error}). See the edition logs."],
-        }
+        return unavailable(expected, error)
+
+
+def check_edition(capability, edition, directory):
+    pdf = f"assets/pdfs/{filename(edition)}"
+    report = directory / f"paper-{capability}-{edition}.json"
+    summary = report.with_suffix(".md")
+    args = [sys.executable, "-m", f"scripts.paper.check_{capability}"]
+    if capability == "content":
+        args.append("scripts/plop.paper.config.yaml")
+    args.append(pdf)
+    if capability == "links":
+        args.extend(("--json-report", str(report), "--report", str(summary)))
+    else:
+        args.extend(("--report", str(report)))
+    if capability != "rendering":
+        args.extend(("--edition", edition))
+    print(f"Checking {edition} edition ({capability}).", flush=True)
+    try:
+        report.unlink(missing_ok=True)
+        if capability == "links":
+            summary.unlink(missing_ok=True)
+        code = subprocess.run(args, check=False).returncode
+    except OSError as error:
+        return unavailable("incomplete", error)
+    if code not in STATUS:
+        return unavailable("incomplete", f"unexpected validator exit code {code}")
+    return read_report(report, STATUS[code])
+
+
+def summarize(results):
+    editions = {edition: report["status"] for edition, report in results.items()}
+    outcome = min(editions.values(), key=PRIORITY.index)
+    findings = []
+    omitted = 0
+    for edition, report in results.items():
+        items = report["findings"]
+        for item in items[:49]:
+            detail = f"{edition}: {item}"
+            findings.append(detail if len(detail) <= 2000 else detail[:1999] + "…")
+        omitted += max(0, len(items) - 49)
+    if omitted:
+        findings.append(f"{omitted} further findings omitted; see the per-edition reports.")
+    return {"status": outcome, "findings": findings, "editions": editions}
+
+
+def run_capability(capability, directory):
+    kind = "link" if capability == "links" else capability
+    report_path = directory / f"paper-{kind}-report.json"
+    report_path.unlink(missing_ok=True)
+    evidence = summarize(
+        {edition: check_edition(capability, edition, directory) for edition in EDITIONS}
+    )
+    report_path.write_text(json.dumps(evidence), encoding="utf-8")
+    for edition, status in evidence["editions"].items():
+        print(f"{edition} edition: {status}", flush=True)
+    return evidence
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("capability", choices=("content", "links", "rendering"))
+    parser.add_argument("capability", choices=CAPABILITIES)
     parser.add_argument("directory", type=Path)
     args = parser.parse_args()
-    kind = "link" if args.capability == "links" else args.capability
-    directory = args.directory
-    results = {edition: check_edition(args.capability, edition, directory) for edition in EDITIONS}
-    outcome = next(
-        status
-        for status in ("failed", "incomplete", "advisory", "passed")
-        if status == "passed" or any(report["status"] == status for report in results.values())
-    )
-    findings = [
-        f"{edition}: {finding}"[:2000]
-        for edition, report in results.items()
-        for finding in report["findings"][:49]
-    ]
-    editions = {edition: report["status"] for edition, report in results.items()}
-    evidence = {"status": outcome, "findings": findings, "editions": editions}
-    (directory / f"paper-{kind}-report.json").write_text(json.dumps(evidence), encoding="utf-8")
-    for edition, status in editions.items():
-        print(f"{edition} edition: {status}", flush=True)
+    evidence = run_capability(args.capability, args.directory)
+    outcome = evidence["status"]
     if output := os.environ.get("GITHUB_OUTPUT"):
         with open(output, "a", encoding="utf-8") as stream:
             print(f"status={OUTPUTS[outcome]}", file=stream)
     if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(summary, "a", encoding="utf-8") as stream:
-            for edition, status in editions.items():
+            for edition, status in evidence["editions"].items():
                 print(f"- {edition.capitalize()} edition: **{status}**.", file=stream)
     return int(outcome in {"failed", "incomplete"})
 

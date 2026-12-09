@@ -7,14 +7,39 @@ snapshot=https://texlive.info/tlnet-archive/2026/12/08/tlnet
 mkdir -p "$destination"
 exec 9>"$destination/install.lock"
 flock 9
-if [[ -f "$destination/2026-12-08.complete" ]]; then
+installed() {
+  local tex="$destination/texlive/bin/x86_64-linux"
+  local tool
+  for tool in latex lualatex pdflatex bibtex latexmk tlmgr kpsewhich; do
+    test -x "$tex/$tool" || return 1
+  done
+  "$tex/kpsewhich" --engine=luahbtex --format=fmt lualatex.fmt >/dev/null &&
+    "$tex/kpsewhich" --engine=pdftex --format=fmt pdflatex.fmt >/dev/null &&
+    "$tex/kpsewhich" -all tagpdf.sty >/dev/null &&
+    "$destination/pandoc-3.1.11.1/bin/pandoc" --version >/dev/null &&
+    "$destination/verapdf/verapdf" --version >/dev/null &&
+    "$destination/python/bin/python" -c 'import pypdf; print("pypdf==" + pypdf.__version__)' |
+      grep -Fxq "$(sed -n '1s/ .*//p' "$requirements")" &&
+    test -r "$destination/fonts/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf" &&
+    test -r "$destination/fonts/usr/share/fonts/truetype/noto/NotoSerif-Regular.ttf" &&
+    test -r "$destination/fonts/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+}
+
+for tool in pdfinfo pdffonts pdftotext pdftoppm java gpg; do
+  if ! command -v "$tool" >/dev/null; then
+    sudo apt-get update
+    sudo apt-get install -y --no-install-recommends poppler-utils default-jre-headless gpg
+    break
+  fi
+done
+if [[ -f "$destination/.complete" ]] && installed; then
+  printf '%s\n' "Reusing verified paper prerequisites at $destination"
   exit 0
 fi
+# Only clear components owned by this installer, under the fingerprinted directory.
+rm -f "$destination/.complete"
+rm -rf "$destination/"{texlive,pandoc-3.1.11.1,fonts,verapdf,python}
 
-if ! command -v pdfinfo >/dev/null || ! command -v java >/dev/null; then
-  sudo apt-get update
-  sudo apt-get install -y --no-install-recommends poppler-utils default-jre-headless
-fi
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cd "$work"
@@ -41,10 +66,27 @@ instopt_adjustpath 0
 tlpdbopt_install_docfiles 0
 tlpdbopt_install_srcfiles 0
 EOF
+# Feed the verified index to both TeX Live commands, including the plain-index fallback.
+# TeX Live still verifies the signature on the uncompressed index and checks package containers.
+xz -dc texlive.tlpdb.xz >texlive.tlpdb
+cat >texlive-download <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+shift # TeX Live prepends the configured -- argument.
+case "$2" in
+  "$CIRCLE_TEX_REPOSITORY/tlpkg/texlive.tlpdb.xz") cp "$CIRCLE_TEX_INDEX.xz" "$1" ;;
+  "$CIRCLE_TEX_REPOSITORY/tlpkg/texlive.tlpdb") cp "$CIRCLE_TEX_INDEX" "$1" ;;
+  *) curl --fail --silent --show-error --location --retry 3 --output "$1" "$2" ;;
+esac
+EOF
+chmod +x texlive-download
+unset TEXLIVE_DOWNLOADER
+export TEXLIVE_DOWNLOAD_PROGRAM="$work/texlive-download" TEXLIVE_DOWNLOAD_ARGS=--
+export CIRCLE_TEX_INDEX="$work/texlive.tlpdb" CIRCLE_TEX_REPOSITORY="$snapshot"
 installer=$(find . -maxdepth 2 -type f -name install-tl -print -quit)
-TEXLIVE_DOWNLOADER=curl perl "$installer" -profile texlive.profile -repository "$snapshot"
+perl "$installer" -verify-downloads -profile texlive.profile -repository "$snapshot"
 export PATH="$destination/texlive/bin/x86_64-linux:$PATH"
-TEXLIVE_DOWNLOADER=curl tlmgr --repository "$snapshot" install \
+tlmgr --verify-repo=all --repository "$snapshot" install \
   collection-latexrecommended collection-luatex \
   latexmk latex-lab tagpdf pdfmanagement pgf needspace parskip bookmark ec \
   libertine inconsolata newtx cmap xkeyval xstring totpages booktabs caption \
@@ -68,5 +110,5 @@ unzip -q verapdf.zip
 
 python3 -m venv "$destination/python"
 "$destination/python/bin/python" -m pip install --require-hashes --only-binary=:all: -r "$requirements"
-test -x "$destination/verapdf/verapdf"
-touch "$destination/2026-12-08.complete"
+installed
+touch "$destination/.complete"

@@ -30,8 +30,8 @@ jobs:
         env:
           SOURCE_REVISION: ${{ inputs.source_revision }}
         run: 'test "$(git rev-parse HEAD)" = "$SOURCE_REVISION"'
-      - name: Build fresh Author and Academic PDFs
-        run: bash scripts/build-paper-pdf.sh --edition both
+      - name: Build and check both preview PDFs
+        run: bash scripts/build-paper-pdf.sh --edition both --verify-preview
       - name: Upload PDF preview
         id: upload
         uses: actions/upload-artifact@v7
@@ -47,4 +47,8 @@ jobs:
       - name: Link preview from workflow summary
         env:
           ARTIFACT_URL: ${{ steps.upload.outputs.artifact-url }}
-        run: echo "[Download both preview PDFs]($ARTIFACT_URL)" >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          {
+            echo "[Download both preview PDFs and evidence]($ARTIFACT_URL)"
+            echo "Review the selected source, exact checksums and reports before approving submission."
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -190,7 +190,9 @@ class GitPublicationTests(unittest.TestCase):
         builder = Path(release.BUILDER)
         builder.parent.mkdir()
         builder.write_text(
-            "set -e\nmkdir -p assets/pdfs\ngit rev-parse HEAD > " + str(release.PDF) + "\n"
+            "set -e\n"
+            'test -z "${GH_TOKEN+x}${GITHUB_TOKEN+x}"\n'
+            "mkdir -p assets/pdfs\ngit rev-parse HEAD > " + str(release.PDF) + "\n"
         )
         release.git("add", release.BUILDER)
         self.base = self.commit_changelog(BASE_CHANGELOG)
@@ -306,6 +308,9 @@ class GitPublicationTests(unittest.TestCase):
             self.assertEqual(pdf.read_text().strip(), source)
 
         with (
+            patch.dict(
+                os.environ, {"GH_TOKEN": "test-gh-token", "GITHUB_TOKEN": "test-github-token"}
+            ),
             patch.object(self.publisher, "find_pr", return_value=pr),
             patch.object(self.publisher, "pr", return_value=pr),
             patch.object(release, "pulls", return_value=[]),

@@ -2,7 +2,6 @@
 """Check bounded source-derived evidence in the generated paper PDF."""
 
 import argparse
-import importlib.util
 import json
 import re
 import subprocess
@@ -10,12 +9,9 @@ import sys
 import unicodedata
 from pathlib import Path
 
+from scripts.paper.builder import CirclePDFBuilder
 from scripts.paper.scholarly import CITATION, bibliography_records
 
-ROOT = Path(__file__).resolve().parents[2]
-SPEC = importlib.util.spec_from_file_location("build_pdf", ROOT / "scripts/build-pdf.py")
-BUILD_PDF = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(BUILD_PDF)
 TIMEOUT = 60
 
 
@@ -224,7 +220,7 @@ def main():
     status = "passed"
     incomplete = []
     try:
-        builder = BUILD_PDF.CirclePDFBuilder(args.config)
+        builder = CirclePDFBuilder(args.config)
         text = run_tool(["pdftotext", "-layout", args.pdf, "-"])
         dests = run_tool(["pdfinfo", "-dests", args.pdf])
         destinations = {

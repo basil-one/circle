@@ -14,25 +14,42 @@ bash scripts/build-paper-pdf.sh --edition academic # Academic
 bash scripts/build-paper-pdf.sh --edition both     # Quality Gate and editorial preview
 ```
 
-The bootstrap verifies pinned inputs, including the dated TeX Live 2026-12-08
-snapshot, Pandoc, Author fonts, veraPDF 1.30.4 and pypdf. It reuses the installation
-in `CIRCLE_PAPER_TOOLS` when set, or the runner/user cache otherwise. It installs
-Java and Poppler through apt when missing. Both editions must pass the veraPDF
+The bootstrap supplies the SHA-256-pinned TeX Live index to both TeX Live
+commands. TeX Live verifies the repository signature and checks package
+containers against the index. The bootstrap also verifies the installer,
+Pandoc, Author fonts, veraPDF 1.30.4 and the hash-locked Python wheel. It caches
+installations under a fingerprint of the bootstrap and Python requirements
+in `CIRCLE_PAPER_TOOLS` when set, or the runner/user cache otherwise. It checks
+prerequisites on reuse and reinstalls an interrupted or invalid installation.
+Java, Poppler and GPG come from the runner or the OS package repository.
+Both editions must pass the veraPDF
 PDF/UA-2 + Tagged PDF profile with zero failed rules or checks and the PDF
 structure audit before the build exposes their output.
+
+Dependency Review and Dependabot cover dependencies visible to the repository's
+dependency graph. Check upstream security and licensing information when
+refreshing the shell-pinned tools or the vendored ACM sources.
 
 | Edition | Verified output | Distribution |
 | --- | --- | --- |
 | Author | `assets/pdfs/circle3-paper.pdf` | Public Paper download through GitHub Releases |
-| Academic | `assets/pdfs/5-basil.pdf` | On-demand preview artifact for editorial review and human submission |
+| Academic | `assets/pdfs/5-basil.pdf` | On-demand preview artifact for review and approval |
 
 [Paper Preview](../.github/workflows/paper-preview.yml) requires the full source
 commit SHA and verifies the checkout before building. Select a workflow ref that
-contains the current preview workflow. The `circle3-paper-preview` artifact contains
-both PDFs, the build result and per-edition veraPDF and provenance reports. Use the
-Academic PDF directly from that artifact. Its provenance records the source SHA,
-toolchain and SHA-256 of those exact bytes. The submission filename uses Pasture 5
-and the DOI retains the zero in `10.64346/PLoP2026p05`.
+contains the current preview workflow. It runs Content, Link and Rendering
+Integrity on the exact verified outputs before uploading the
+`circle3-paper-preview` artifact. The artifact contains both PDFs, the detailed
+reports and `evidence/paper-review-report.json`, which ties the checks to the
+source SHA and each PDF's SHA-256. A link advisory remains visible in the report.
+
+For a submission handoff, confirm the source SHA matches the revision approved
+for submission and review its Quality Gate results. Compare `sha256sum 5-basil.pdf`
+with the Academic entry in `paper-review-report.json`, review the exact PDF and
+its check results, and record the source SHA, checksum and preview run link with
+the editorial approval. Use those approved bytes for human submission. The
+submission filename uses Pasture 5 and the DOI retains the zero in
+`10.64346/PLoP2026p05`.
 
 [Paper Build Integrity](../.github/workflows/paper-build-integrity.yml) also
 uploads both verified outputs. Paper Content, Link and Rendering Integrity

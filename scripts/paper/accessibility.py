@@ -140,36 +140,68 @@ def description_key(text):
     return " ".join(normalized.split())
 
 
-def check_metadata(reader, config, edition):
+XMP = {
+    "rdf": "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
+    "dc": "http://purl.org/dc/elements/1.1/",
+    "prism": "http://prismstandard.org/namespaces/basic/3.0/",
+    "rights": "http://ns.adobe.com/xap/1.0/rights/",
+    "xml": "http://www.w3.org/XML/1998/namespace",
+}
+DEFAULT_TEXT = "/rdf:Alt/rdf:li[@xml:lang='x-default']"
+
+
+def expected_metadata(config, edition):
     metadata = config["metadata"]
-    xmp = ElementTree.fromstring(reader.root_object["/Metadata"].get_data())
-    values = {" ".join(element.text.split()) for element in xmp.iter() if element.text}
-    expected = {
-        metadata["title"],
-        metadata["author"],
-        metadata["language"],
-        *metadata["keywords"],
+    fields = {
+        "dc:title" + DEFAULT_TEXT: {metadata["title"]},
+        "dc:creator/rdf:Seq/rdf:li": {metadata["author"]},
+        "dc:language/rdf:Bag/rdf:li": {metadata["language"]},
+        "dc:subject/rdf:Bag/rdf:li": set(metadata["keywords"]),
     }
     if edition == "academic":
         proceedings = config["proceedings"]
-        expected |= {
-            proceedings["doi"],
-            proceedings["isbn"],
-            f"{proceedings['ccs_domain']} / {proceedings['ccs_topic']}",
-            f"© {proceedings['year']} Copyright held by the owner/author(s).",
-        }
+        fields.update(
+            {
+                "prism:doi": {proceedings["doi"]},
+                "prism:isbn": {proceedings["isbn"]},
+                "prism:publicationName": {
+                    f"Proceedings of {proceedings['conference']} ({proceedings['conference_short']})"
+                },
+                "dc:description" + DEFAULT_TEXT: {
+                    f"{proceedings['ccs_domain']} / {proceedings['ccs_topic']}"
+                },
+                "dc:rights" + DEFAULT_TEXT: {
+                    f"© {proceedings['year']} Copyright held by the owner/author(s)."
+                },
+            }
+        )
     else:
         notice = config["framing"]["copyright_notice"]
         rights = (
             f"© {notice['year']} {notice['holder']}. Original content licensed under "
             f"{notice['license_name']}. {notice.get('additional_text', '')}"
         ).strip()
-        expected.add(rights)
-        attributes = {value for element in xmp.iter() for value in element.attrib.values()}
-        if notice["license_url"] not in attributes | values:
-            raise ValueError("Author XMP license link missing")
-    if expected - values:
-        raise ValueError(f"{edition} XMP fields missing: {sorted(expected - values)}")
+        fields["dc:rights" + DEFAULT_TEXT] = {rights}
+        fields["rights:WebStatement"] = {notice["license_url"]}
+    return fields
+
+
+def check_metadata(reader, config, edition):
+    xmp = ElementTree.fromstring(reader.root_object["/Metadata"].get_data())
+    for field, expected in expected_metadata(config, edition).items():
+        elements = xmp.findall("rdf:RDF/rdf:Description/" + field, XMP)
+        values = {" ".join((element.text or "").split()) for element in elements}
+        if values != expected:
+            raise ValueError(f"Incorrect {edition} XMP property {field.split('/')[0]}")
+
+
+def check_fonts(report, filename):
+    rows = report.splitlines()[2:]
+    if not rows or any(row.split()[-5:-2:2] != ["yes", "yes"] for row in rows):
+        raise ValueError(f"{filename} must have embedded fonts with Unicode maps")
+    if any(row.split(maxsplit=3)[1:3] == ["Type", "3"] for row in rows):
+        raise ValueError(f"{filename} uses a Type 3 font")
+    return len(rows)
 
 
 def inspect_pdf(pdf, config, edition):
@@ -189,15 +221,13 @@ def inspect_pdf(pdf, config, edition):
         counts["links"] += scan_page_links(page, number)
     if not counts["links"] or not counts["real"] or not counts["artifact"]:
         raise ValueError("Expected tagged content, links and layout artifacts")
-    fonts = subprocess.check_output(["pdffonts", pdf], text=True, timeout=60).splitlines()[2:]
-    if not fonts or any(row.split()[-5:-2:2] != ["yes", "yes"] for row in fonts):
-        raise ValueError(f"{pdf.name} must have embedded fonts with Unicode maps")
+    fonts = check_fonts(subprocess.check_output(["pdffonts", pdf], text=True, timeout=60), pdf.name)
     extracted = subprocess.check_output(["pdftotext", "-enc", "UTF-8", pdf, "-"], timeout=60)
     if "\ufffd" in extracted.decode("utf-8"):
         raise ValueError(f"{pdf.name} has replacement characters in its text")
     return {
         "pages": len(reader.pages),
-        "fonts": len(fonts),
+        "fonts": fonts,
         "roles": dict(roles),
         "paint_and_links": dict(counts),
     }

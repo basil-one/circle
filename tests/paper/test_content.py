@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 class PaperContentTests(unittest.TestCase):
     def setUp(self):
-        self.builder = content.BUILD_PDF.CirclePDFBuilder(
+        self.builder = content.CirclePDFBuilder(
             str(ROOT / "scripts/plop.paper.config.yaml"), str(ROOT)
         )
 
@@ -113,7 +113,7 @@ class PaperContentTests(unittest.TestCase):
                     patch.object(
                         content.sys, "argv", ["check", "config", "pdf", "--report", report]
                     ),
-                    patch.object(content.BUILD_PDF, "CirclePDFBuilder", side_effect=failure),
+                    patch.object(content, "CirclePDFBuilder", side_effect=failure),
                 ):
                     self.assertEqual(content.main(), 2)
                 self.assertEqual(json.loads(Path(report).read_text())["status"], "incomplete")
@@ -127,7 +127,7 @@ class PaperContentTests(unittest.TestCase):
             report = str(Path(directory) / "report.json")
             with (
                 patch.object(content.sys, "argv", ["check", "config", "pdf", "--report", report]),
-                patch.object(content.BUILD_PDF, "CirclePDFBuilder"),
+                patch.object(content, "CirclePDFBuilder"),
                 patch.object(content, "run_tool", return_value=""),
                 patch.object(content, "check_content", side_effect=result),
             ):
@@ -195,7 +195,7 @@ class PaperContentTests(unittest.TestCase):
 class ActualPaperTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.builder = content.BUILD_PDF.CirclePDFBuilder(
+        cls.builder = content.CirclePDFBuilder(
             str(ROOT / "scripts/plop.paper.config.yaml"), str(ROOT)
         )
         cls.options = {"shared_pages": os.environ.get("PAPER_EDITION") == "academic"}

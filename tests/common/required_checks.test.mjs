@@ -217,11 +217,13 @@ test('all twelve current Common, Site, and Paper checks have substantive evidenc
   const siteBuild = await readFile(new URL('../../.github/workflows/site-build-integrity.yml', import.meta.url), 'utf8');
   assert.match(siteBuild, /test ! -e _site\/scripts/);
   assert.match(siteBuild, /test ! -e _site\/tests/);
+  assert.match(siteBuild, /touch assets\/pdfs\/5-basil\.pdf/);
+  assert.match(siteBuild, /test ! -e _site\/assets\/pdfs/);
 });
 
 test('manual paper preview verifies a selected revision and uploads both PDFs', async () => {
   const yaml = await readFile(new URL('../../.github/workflows/paper-preview.yml', import.meta.url), 'utf8');
-  assert.match(yaml, /run: bash scripts\/build-paper-pdf\.sh --edition both/);
+  assert.match(yaml, /run: bash scripts\/build-paper-pdf\.sh --edition both --verify-preview/);
   assert.ok(yaml.includes('^[0-9a-f]{40}$'));
   assert.ok(yaml.includes('ref: ${{ inputs.source_revision }}'));
   assert.ok(yaml.includes('test "$(git rev-parse HEAD)" = "$SOURCE_REVISION"'));

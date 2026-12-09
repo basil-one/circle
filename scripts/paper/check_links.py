@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import argparse
-import importlib.util
 import json
 import multiprocessing
 import queue
@@ -27,16 +26,14 @@ from pypdf.generic import (
 )
 
 from scripts.common.link_safety import check_external, same_site
+from scripts.paper.builder import CirclePDFBuilder
 from scripts.paper.scholarly import CITATION
 
 ROOT = Path(__file__).resolve().parents[2]
 
 
 def paper_expectations(config: Path):
-    spec = importlib.util.spec_from_file_location("build_pdf", ROOT / "scripts/build-pdf.py")
-    builder_module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(builder_module)
-    builder = builder_module.CirclePDFBuilder(str(config), str(ROOT))
+    builder = CirclePDFBuilder(str(config), str(ROOT))
     data = builder.config
     framing = data["framing"]
     abstract_label, abstract, include_abstract = builder._get_framing_abstract_toc_settings()
