@@ -101,7 +101,7 @@ class CopyrightNoticeConfigTests(unittest.TestCase):
             temporary = Path(directory)
             fake_bin = temporary / "bin"
             fake_bin.mkdir()
-            for command in ("pandoc", "xelatex", "latexmk", "bibtex"):
+            for command in ("pandoc", "lualatex", "latexmk", "bibtex"):
                 executable = fake_bin / command
                 output = (
                     'if [ "$2" = bibtex ]; then\n'
@@ -147,11 +147,11 @@ class CopyrightNoticeConfigTests(unittest.TestCase):
 
             self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
             self.assertIn("deliberate generation failure", result.stderr)
-            self.assertFalse((output / "circle3-paper-author.pdf").exists())
+            self.assertFalse((output / "circle3-paper.pdf").exists())
 
     def test_template_places_only_configured_notice_in_existing_slot(self):
         template = (ROOT / "scripts/template.tex").read_text()
-        notice_block = template.split("$if(copyright_notice)$", 1)[1].split(r"\end{center}", 1)[0]
+        notice_block = template.split("$if(copyright_notice)$", 2)[2].split(r"\end{center}", 1)[0]
         self.assertIn(r"© $copyright_notice_year$ $copyright_notice_holder$\par", notice_block)
         self.assertIn(
             r"\href{$copyright_notice_license_url$}{$copyright_notice_license_name$}",

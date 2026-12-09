@@ -186,7 +186,12 @@ def academic_body(page, index, proceedings):
         short_name = re.escape(proceedings["conference_short"])
         venue = re.escape(proceedings["venue"])
         page = re.sub(rf"^.*{short_name},.*{venue}.*\n", "", page, count=1)
-    return re.sub(rf"(?m)^\s*{index}\s*\Z", "", page)
+    return without_folio(page, index)
+
+
+def without_folio(page, index):
+    # Poppler's layout extraction puts the right-margin folio on its own final line.
+    return re.sub(rf"(?m)^ {{30,}}{index}[ \t]*(?:\n[ \t]*)*\Z", "", page)
 
 
 def check_content(builder, pdf_text, destinations, incomplete=None, *, shared_pages=False):
@@ -201,6 +206,8 @@ def check_content(builder, pdf_text, destinations, incomplete=None, *, shared_pa
             academic_body(page, index, builder.config["proceedings"])
             for index, page in enumerate(pages, 1)
         ]
+    else:
+        pages = [without_folio(page, index) for index, page in enumerate(pages, 1)]
     scopes = block_text(blocks, pages, destinations, shared_pages=shared_pages)
     errors = source_errors(blocks, scopes)
     errors.extend(scholarly_errors(blocks, scopes, incomplete))

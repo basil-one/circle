@@ -16,6 +16,7 @@ builds the *body* content that pandoc injects into the LaTeX template.
 """
 
 import argparse
+import json
 import logging
 import re
 import shutil
@@ -28,6 +29,7 @@ from typing import Any, Dict, List, Tuple, Union
 from urllib.parse import urlparse
 
 if __name__ == "__main__":
+    from common.paper_editions import filename
     from paper.scholarly import (
         BIBLIOGRAPHY_MARKDOWN,
         latex_citations,
@@ -35,6 +37,7 @@ if __name__ == "__main__":
         reveal_citations,
     )
 else:
+    from scripts.common.paper_editions import filename
     from scripts.paper.scholarly import (
         BIBLIOGRAPHY_MARKDOWN,
         latex_citations,
@@ -307,7 +310,7 @@ class CirclePDFBuilder:
         return label, anchor, include_in_toc
 
     def _get_pdf_engine(self) -> str:
-        """Return the configured PDF engine (default: xelatex)."""
+        """Return the configured Author engine or the Academic pdfLaTeX engine."""
         if self.edition == "academic":
             return "pdflatex"
         output_cfg = self.config.get("output")
@@ -317,7 +320,7 @@ class CirclePDFBuilder:
         engine = (
             str(self.config.get("pdf_engine") or "")
             or str(output_cfg.get("pdf_engine") or "")
-            or "xelatex"
+            or "lualatex"
         )
         return engine
 
@@ -489,7 +492,7 @@ class CirclePDFBuilder:
         if shutil.which(pdf_engine) is None:
             logger.error(
                 f"PDF engine '{pdf_engine}' is not installed. Install a TeX distribution "
-                "(e.g. texlive-xetex) or configure a different pdf_engine."
+                "from scripts/paper/install-toolchain.sh."
             )
             return False
 
@@ -821,10 +824,7 @@ class CirclePDFBuilder:
         if prepend_page_break:
             lines.append(r"\newpage")
 
-        # Anchor for hyperlinks + label for page number lookups.
-        lines.append(rf"\hypertarget{{{anchor}}}{{}}")
-        lines.append(r"\phantomsection")
-        lines.append(rf"\label{{{anchor}}}")
+        lines.append(rf"\MakeLinkTarget*{{{anchor}}}\label{{{anchor}}}")
         return "```{=latex}\n" + "\n".join(lines) + "\n```"
 
     def _latex_full_width_image_page(
@@ -838,8 +838,7 @@ class CirclePDFBuilder:
     ) -> str:
         r"""A full-page image (centered), emitted as a Pandoc raw LaTeX block.
 
-        If `anchor` is provided, we emit a \hypertarget so the short TOC can
-        link directly to this intro image page.
+        The linked group gives assistive readers the corresponding figure.
         """
         if not image_path:
             return ""
@@ -851,10 +850,8 @@ class CirclePDFBuilder:
         # Match the template's approach on other image-only pages.
         lines.append(r"\thispagestyle{empty}")
         if anchor:
-            # Anchor for hyperlinks + label for page number lookups.
-            lines.append(rf"\hypertarget{{{anchor}}}{{}}")
-            lines.append(r"\phantomsection")
-            lines.append(rf"\label{{{anchor}}}")
+            lines.append(r"\tagstructbegin{tag=Div}")
+            lines.append(rf"\MakeLinkTarget*{{{anchor}}}\label{{{anchor}}}")
 
         kicker = str(marker_kicker or "").strip()
         marker = str(marker_title or "").strip()
@@ -877,12 +874,13 @@ class CirclePDFBuilder:
             [
                 r"\vspace*{\fill}",
                 r"\begin{center}",
-                rf"\CircleThreeImage{{\textwidth}}{{{image_path}}}",
+                rf"\CircleThreeImage[alt={{{self._illustration_alt(image_path)}}}]{{\textwidth}}{{{image_path}}}",
                 r"\end{center}",
-                r"\vspace*{\fill}",
-                r"\newpage",
             ]
         )
+        if anchor:
+            lines.append(r"\tagstructend")
+        lines.extend((r"\vspace*{\fill}", r"\newpage"))
 
         return "```{=latex}\n" + "\n".join(lines) + "\n```"
 
@@ -897,7 +895,7 @@ class CirclePDFBuilder:
                 r"\thispagestyle{empty}",
                 r"\vspace*{\fill}",
                 r"\begin{center}",
-                r"{\LARGE\textbf{APPENDIX}}",
+                r"\CircleDisplayTag{H1}{{\LARGE\textbf{APPENDIX}}}",
                 r"\end{center}",
                 r"\vspace*{\fill}",
                 r"\newpage",
@@ -919,47 +917,24 @@ class CirclePDFBuilder:
         if not toc_items:
             return ""
 
-        lines: List[str] = [
-            r"\begingroup",
-            r"\large",
-            r"\setlength{\tabcolsep}{0pt}",
-            r"\renewcommand{\arraystretch}{1.15}",
-            r"\begin{center}",
-            r"\begin{tabular}{@{}l@{\hspace{2.5em}}r@{}}",
-        ]
-
+        lines = [r"\begin{CircleTOC}"]
         for item in toc_items:
-            label = str(item.get("label") or "").strip()
-            anchor = str(item.get("anchor") or "").strip()
-            kind = str(item.get("kind") or "pattern").strip().lower()
-            if not label or not anchor:
-                continue
-
-            safe_label = self._escape_latex_text(label)
-            page_reference = rf"\pageref{{{anchor}}}"
-
-            if kind == "section":
-                rendered_label = rf"\textbf{{{safe_label}}}"
-            elif kind == "pattern":
-                rendered_label = rf"\hspace{{1em}}{safe_label}"
-            elif kind == "conclusion":
-                rendered_label = rf"\textbf{{{safe_label}}}"
-            elif kind == "backmatter":
-                rendered_label = safe_label
-                page_reference = rf"\hyperlink{{{anchor}}}{{\pageref*{{{anchor}}}}}"
-            else:
-                rendered_label = safe_label
-
-            lines.append(rf"\hyperlink{{{anchor}}}{{{rendered_label}}} & {page_reference}\\")
-
-        lines.extend(
-            [
-                r"\end{tabular}",
-                r"\end{center}",
-                r"\endgroup",
-            ]
-        )
+            label = self._escape_latex_text(item["label"])
+            anchor = item["anchor"]
+            kind = item["kind"]
+            level = "subsection" if kind == "pattern" else "section"
+            if kind in {"section", "conclusion"}:
+                label = rf"\textbf{{{label}}}"
+            lines.append(rf"\contentsline{{{level}}}{{{label}}}{{\pageref*{{{anchor}}}}}{{{anchor}}}")
+        lines.append(r"\end{CircleTOC}")
         return "\n".join(lines)
+
+    def _illustration_alt(self, image: str) -> str:
+        path = Path(__file__).with_name("content") / "author-illustrations.json"
+        description = json.loads(path.read_text(encoding="utf-8")).get(image, "")
+        if not description.strip():
+            raise ValueError(f"Missing Author illustration description for {image}")
+        return self._escape_latex_text(description)
 
     def _reserve_pdf_anchor(self, anchor: str, used_anchors: set[str]) -> str:
         base_anchor = anchor
@@ -1212,9 +1187,15 @@ class CirclePDFBuilder:
         anchor: str,
         permalink_to_anchor: Dict[str, str],
     ) -> None:
-        chunks.append(self._latex_hypertarget_block(anchor, prepend_page_break=False))
-        self._append_pdf_markdown(chunks, markdown, permalink_to_anchor)
+        heading, _, body = markdown.strip().partition("\n")
+        title = self._escape_latex_text(heading.removeprefix("## "))
+        chunks.append(f"```{{=latex}}\n{self._named_heading(title, anchor)}\n```")
+        self._append_pdf_markdown(chunks, body, permalink_to_anchor)
         chunks.append("```{=latex}\n\\newpage\n```")
+
+    @staticmethod
+    def _named_heading(label, anchor):
+        return rf"\NextLinkTarget{{{anchor}}}\section{{{label}}}\label{{{anchor}}}"
 
     def _append_pdf_back_matter(
         self,
@@ -1227,8 +1208,8 @@ class CirclePDFBuilder:
             label = self._escape_latex_text(section["label"])
             anchor = section["anchor"]
             # Place the target with the heading, after the template's page-break guard.
-            heading = rf"\section[{label}]{{\phantomsection\hypertarget{{{anchor}}}{{}}{label}}}"
-            chunks.append(f"```{{=latex}}\n{heading}\\label{{{anchor}}}\n```")
+            heading = self._named_heading(label, anchor)
+            chunks.append(f"```{{=latex}}\n{heading}\n```")
             body = BIBLIOGRAPHY_MARKDOWN if section["label"] == "References" else section["body"]
             self._append_pdf_markdown(chunks, body, permalink_to_anchor)
 
@@ -1439,12 +1420,14 @@ class CirclePDFBuilder:
         # Discussion sits between the Moves and the Conclusion in the core content flow.
         self._append_pdf_anchor(chunks, discussion_image, discussion_anchor, page_break_needed)
         page_break_needed = self._append_pdf_markdown(
-            chunks, discussion_main_markdown, permalink_to_anchor
+            chunks, discussion_main_markdown.removeprefix("#"), permalink_to_anchor
         )
 
         # Conclusion sits in the core content flow, before back matter.
         self._append_pdf_anchor(chunks, conclusion_image, conclusion_anchor, page_break_needed)
-        self._append_pdf_markdown(chunks, conclusion_main_markdown, permalink_to_anchor)
+        self._append_pdf_markdown(
+            chunks, conclusion_main_markdown.removeprefix("#"), permalink_to_anchor
+        )
 
         page_break_needed = True
 
@@ -1635,7 +1618,11 @@ class CirclePDFBuilder:
             "-V",
             "framing_image_1=" + framing_image_1,
             "-V",
+            "framing_alt_1=" + self._illustration_alt(framing_image_1),
+            "-V",
             "framing_image_2=" + framing_image_2,
+            "-V",
+            "framing_alt_2=" + self._illustration_alt(framing_image_2),
             "-V",
             "short_toc=" + (short_toc or ""),
             "-V",
@@ -1821,8 +1808,6 @@ class CirclePDFBuilder:
             out_dir_path = (self.root_dir / out_dir_path).resolve()
 
         if self.edition == "academic":
-            from common.paper_editions import filename
-
             output_filename = filename(self.edition)
         output_path = out_dir_path / output_filename
 
@@ -1848,10 +1833,13 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("config", type=Path)
     parser.add_argument("--edition", choices=("author", "academic"), default="author")
+    parser.add_argument("--output-directory", type=Path)
     args = parser.parse_args()
     builder = CirclePDFBuilder(
         str(args.config.resolve()), str(workspace_root), edition=args.edition
     )
+    if args.output_directory:
+        builder.config["output"]["directory"] = str(args.output_directory.resolve())
     success = builder.build()
 
     raise SystemExit(0 if success else 1)

@@ -74,6 +74,22 @@ class PaperContentTests(unittest.TestCase):
             errors, ["lens: citation known-work is missing or points to the wrong reference"]
         )
 
+    def test_right_margin_folio_does_not_interrupt_citation_context(self):
+        page = "A source by Whitelaw\n\n" + " " * 45 + "7\n"
+        following = " [3] describes leadership."
+        extracted = content.without_folio(page, 7) + following
+        with patch.object(content, "plain_text", side_effect=lambda text: text):
+            source = "A source by Whitelaw [@whitelaw-2020]"
+            numbers = {"whitelaw-2020": "3"}
+            self.assertEqual(content.citation_context_errors("lens", source, extracted, numbers), [])
+            self.assertTrue(
+                content.citation_context_errors(
+                    "lens", source, extracted.replace("[3]", "[2]"), numbers
+                )
+            )
+        self.assertEqual(content.without_folio(page, 8), page)
+        self.assertEqual(content.without_folio("7\n", 7), "7\n")
+
     def test_same_page_boundaries_remain_inclusive(self):
         blocks = [("one", "a", ""), ("two", "b", "")]
         scopes = content.block_text(blocks, ["shared", "next"], {"a": 1, "b": 1})
@@ -211,6 +227,12 @@ class ActualPaperTests(unittest.TestCase):
         self.assertNotEqual(corrupted, self.text)
         errors = content.check_content(self.builder, corrupted, self.destinations, **self.options)
         self.assertTrue(any("snowden-boone-2007" in error for error in errors))
+
+    def test_actual_pdf_wrong_whitelaw_citation_fails(self):
+        corrupted = self.text.replace("Zen Leadership Patterns [3]", "Zen Leadership Patterns [2]", 1)
+        self.assertNotEqual(corrupted, self.text)
+        errors = content.check_content(self.builder, corrupted, self.destinations, **self.options)
+        self.assertTrue(any("whitelaw-2020" in error for error in errors))
 
     def test_actual_pdf_back_matter_order_and_first_page_contact(self):
         pages = self.text.split("\f")

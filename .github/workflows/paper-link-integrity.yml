@@ -33,7 +33,7 @@ jobs:
           "$RUNNER_TEMP/paper-links-venv/bin/python" -m pip install --require-hashes --only-binary=:all: -r scripts/paper/requirements-links.txt
       - name: Build and verify fresh Author and Academic PDFs
         id: build
-        run: bash scripts/build-paper-pdf.sh --install-deps
+        run: bash scripts/build-paper-pdf.sh --edition both
       - name: Audit fresh PDF links
         id: audit
         run: |
@@ -42,9 +42,11 @@ jobs:
         id: tests
         if: ${{ always() && steps.build.outcome == 'success' && steps.tools.outcome == 'success' }}
         env:
-          PAPER_AUTHOR_PDF_PATH: assets/pdfs/circle3-paper-author.pdf
-          PAPER_ACADEMIC_PDF_PATH: assets/pdfs/circle3-paper-academic.pdf
-        run: '"$RUNNER_TEMP/paper-links-venv/bin/python" -m unittest discover -s tests/paper -p test_links.py -v'
+          PAPER_AUTHOR_PDF_PATH: assets/pdfs/circle3-paper.pdf
+          PAPER_ACADEMIC_PDF_PATH: assets/pdfs/5-basil.pdf
+        run: |
+          "$RUNNER_TEMP/paper-links-venv/bin/python" -m unittest discover -s tests/paper -p test_links.py -v
+          "$RUNNER_TEMP/paper-links-venv/bin/python" -m unittest discover -s tests/paper -p test_accessibility.py -v
       - name: Upload link audit evidence
         id: upload
         if: always()

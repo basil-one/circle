@@ -1,101 +1,73 @@
 # Circle3 paper builds and releases
 
-Both editions use the same approved manuscript and BibTeX bibliography. The illustrated
-Author edition uses the existing XeLaTeX template and Noto fonts. The text-focused Academic
-edition uses pdfLaTeX and the native single-column `acmlarge` format from modern ACM `acmart`.
+Both editions use the shared manuscript, metadata and BibTeX records. The illustrated
+Author edition uses LuaLaTeX and Noto fonts. The Academic edition uses pdfLaTeX and the
+single-column `acmlarge` proceedings format with embedded Unicode-mapped Type 1 fonts.
 
-## Prerequisites and local build
+## Build and verify
 
-On Debian/Ubuntu, install the dependencies and build both editions from the repository root.
+From the repository root on Debian or Ubuntu (x86-64), run one of these commands.
 
 ```sh
-bash scripts/build-paper-pdf.sh --install-deps
+bash scripts/build-paper-pdf.sh                   # Author, as used by Release Publish
+bash scripts/build-paper-pdf.sh --edition academic # Academic
+bash scripts/build-paper-pdf.sh --edition both     # Quality Gate and editorial preview
 ```
 
-With Pandoc, Latexmk, TeX Live (including BibTeX, XeLaTeX, pdfLaTeX, Libertine, NewTX,
-Inconsolata, and Kastrup), Noto Sans/Serif, and Poppler already installed, run
-`bash scripts/build-paper-pdf.sh`. On macOS use Pandoc, MacTeX, Noto fonts, and Poppler.
+The bootstrap verifies pinned inputs, including the dated TeX Live 2026-12-08
+snapshot, Pandoc, Author fonts, veraPDF 1.30.4 and pypdf. It reuses the installation
+in `CIRCLE_PAPER_TOOLS` when set, or the runner/user cache otherwise. It installs
+Java and Poppler through apt when missing. Both editions must pass the veraPDF
+PDF/UA-2 + Tagged PDF profile with zero failed rules or checks and the PDF
+structure audit before the build exposes their output.
 
-The Academic build generates the class from the [vendored acmart 2.22 sources](paper/third_party/acmart/README.md)
-and verifies the source and class hashes. It downloads the organizer's
-[Hillside DOI patch](https://drive.google.com/file/d/1ls79MMzcZ3EULI17f96lzDiTT3WzuPjS/view?usp=sharing)
-and verifies its pinned SHA-256 before use. TODO: confirm permission to redistribute the
-Hillside patch before any future vendoring.
+| Edition | Verified output | Distribution |
+| --- | --- | --- |
+| Author | `assets/pdfs/circle3-paper.pdf` | Public Paper download through GitHub Releases |
+| Academic | `assets/pdfs/5-basil.pdf` | On-demand preview artifact for editorial review and human submission |
 
-The supplied 2014–2016 PLoP template produced 630 × 810 pt pages in [PR #84](https://github.com/basil-one/circle/pull/84).
-Its legacy class lacks the title hook used by the 2026 Hillside patch. The maintained
-`acmart` class with `acmlarge` accepts that patch and produces the intended US Letter
-layout with embedded Type 1 fonts.
-[SugarLoaf PLoP 2022](https://www.plopcon.org/pastplops/2022/index.php?nav=sl-ploppaperscfp)
-linked to ACM's modern single-column template, providing PLoP-family precedent for the approach.
+[Paper Preview](../.github/workflows/paper-preview.yml) requires the full source
+commit SHA and verifies the checkout before building. Select a workflow ref that
+contains the current preview workflow. The `circle3-paper-preview` artifact contains
+both PDFs, the build result and per-edition veraPDF and provenance reports. Use the
+Academic PDF directly from that artifact. Its provenance records the source SHA,
+toolchain and SHA-256 of those exact bytes. The submission filename uses Pasture 5
+and the DOI retains the zero in `10.64346/PLoP2026p05`.
 
-The Academic template keeps one necessary internal adjustment: `acmlarge` leaves a
-journal footer enabled even when `\acmConference` supplies conference metadata, so the
-build selects the native proceedings headers and folios. Controlled tests in PR #86
-showed the journal footer returning without this switch. The citation publisher remains
-the unmodified ACM default, consistent with published PLoP examples; Hillside's
-prescribed ISBN, DOI, and retained-rights notice stay unchanged. The ACM affiliation
-uses `Self`, Chicago, Illinois, USA, without asserting an institutional employer.
-The build checks the proceedings metadata, US Letter paper size, and Type 1 fonts.
+[Paper Build Integrity](../.github/workflows/paper-build-integrity.yml) also
+uploads both verified outputs. Paper Content, Link and Rendering Integrity
+independently build both editions. Quality Pulse reports their results.
+[The quality capability inventory](../.github/QUALITY.md#capabilities-in-operation)
 
-The two outputs are `assets/pdfs/circle3-paper-author.pdf` and
-`assets/pdfs/circle3-paper-academic.pdf`. To build just one locally, run
-`python3 scripts/build-pdf.py scripts/plop.paper.config.yaml --edition author` or
-use `--edition academic`. Intermediate Markdown is written to the system temporary
-directory as `plop.paper.config.EDITION.debug-intermediate.md`. To export Pasture submission
-5, copy the Academic PDF to `5-basil.pdf`. Keep that submission name out of the release.
+### Editorial accessibility review
 
-## Preview and verification
-
-See the [quality capability inventory](../.github/QUALITY.md#capabilities-in-operation).
-
-[Paper: Build Integrity](../.github/workflows/paper-build-integrity.yml) and
-[Paper: Preview](../.github/workflows/paper-preview.yml) upload both PDFs in the
-`circle3-paper-preview` artifact. Build Integrity runs in the Quality Gate and Quality Pulse.
-Content, Link, and Rendering Integrity independently build both editions and report each
-edition's findings. Open both PDFs for visual review, including the rights notices, page
-breaks, all three Leadership Lenses, and the Academic proceedings details.
+Review the [12 Author illustration descriptions](content/author-illustrations.json)
+against the image paths and their context in the PDF. In a PDF 2.0 reader with a
+screen reader, navigate by heading and link. Check that Author cover, abstract,
+both rights notices, contents and illustrations are announced in order. Tab through
+the contents and follow Acknowledgements and References, which have separate
+destinations. In the Academic PDF, read the title, author, abstract, classification,
+citation, correspondence and proceedings rights, then follow a citation to its
+reference and inspect the Leadership Lenses lists. Check that rules and repeated
+folios do not interrupt reading. Review reflow and page breaks visually in both PDFs.
+Machine validation covers PDF structure and automated PDF/UA requirements. Reader
+behavior, readability and description accuracy require editorial verification.
 
 ## Reviewed release and recovery
 
-Follow the [release conventions](../.github/CONVENTIONS.md#changelog-and-releases).
-For an authorized version, use [Release Publish](../.github/workflows/release-publish.yml)
-and review its changelog-only PR through the Quality Gate. The workflow builds from the
-approved revision and publishes the four assets together.
+Follow [the repository release conventions](../.github/CONVENTIONS.md#changelog-and-releases)
+and use [Release Publish](../.github/workflows/release-publish.yml) for an authorized
+version. The existing changelog-only PR goes through the Quality Gate before
+publication. GitHub Releases serves the stable Author file `circle3-paper.pdf`
+and versioned `circle3-paper-vX.Y.Z.pdf` with byte-identical content.
+[The public Paper download](https://github.com/basil-one/circle/releases/latest/download/circle3-paper.pdf)
 
-| Edition | Reader download | Versioned download | Rights |
-| --- | --- | --- | --- |
-| Author | `circle3-paper-author.pdf` | `circle3-paper-author-vX.Y.Z.pdf` | CC BY-SA 4.0 for original content |
-| Academic | `circle3-paper-academic.pdf` | `circle3-paper-academic-vX.Y.Z.pdf` | Proceedings rights retained |
-
-Stable and versioned files must be byte-identical within each edition.
-
-### Reader links and first cutover
-
-After the first two-edition release, the Paper page should offer
-[Author edition — illustrated](https://github.com/basil-one/circle/releases/latest/download/circle3-paper-author.pdf)
-and [Academic edition — proceedings format](https://github.com/basil-one/circle/releases/latest/download/circle3-paper-academic.pdf).
-Mark the Academic edition as a draft until proceedings publication.
-
-For the one-time cutover, follow [Issue #85](https://github.com/basil-one/circle/issues/85):
-keep the existing v0.3.4 download pinned until both new assets are published,
-then activate and verify the two reader links in a separate website PR.
-Verify the live links and rendering before closing the issue.
-After proceedings publication, remove the draft label and set
-`proceedings.doi_registration_pending` to `false`.
-
-### Recover an interrupted release
-
-Rerun Release Publish with the same version to resume an interrupted draft. For each
-edition, if either verified asset survives, use those exact bytes to complete the pair.
-If an edition has no surviving asset, rebuild from the approved revision and use the
-fresh PDF for that edition. Release Publish checks each pair and the draft identity before
-making the release public. Conflicting draft evidence requires human review.
-
-Use [Paper: Publication Integrity](../.github/workflows/paper-publication-integrity.yml)
-or Quality Pulse to verify release identity, the stable and versioned public downloads,
-and pairwise parity. The validator can still verify the legacy release while the first
-two-edition release is pending. A defect in a published release requires a human repair decision.
+Rerun Release Publish with the same version to resume an interrupted draft.
+When a verified asset survives, the workflow uses those exact bytes to restore
+the pair. Otherwise it rebuilds from the approved revision. A conflicting draft
+or published defect requires human review.
+[Paper Publication Integrity](../.github/workflows/paper-publication-integrity.yml)
+and Quality Pulse verify the public Author release identity, downloads and parity.
 
 ## Inputs
 
@@ -130,24 +102,31 @@ active bibliography links. Back-matter headings come from the shared Markdown.
 The templates use Natbib's public bibliography-heading hook to keep a single
 References heading and preserve its distinct navigation target.
 
-Shared title, author, email, language, and keywords come from `metadata`.
-`proceedings` supplies the approved Academic affiliation, CCS, event, year, ISBN, and
-DOI. The abstract and acknowledgements remain shared Markdown. The Academic build
-uses native `acmart` title, affiliation, correspondence, abstract, CCS, and `acks`
-commands and emits the matching `CCSXML` in the LaTeX source. ACM/HyperXMP supplies
-Academic XMP, including the DOI and ISBN from the checksum-verified Hillside
-patch. The Author template supplies title, author, and keywords with Hyperref in
-its PDF document information. Both PDFs declare their language in the catalog.
+Shared title, author, email, language and keywords come from `metadata`.
+`proceedings` supplies the Academic affiliation, CCS, event, year, ISBN and DOI.
+The templates publish edition-specific rights in the PDF and XMP. The Academic
+template uses native ACM title, affiliation, corresponding author, abstract, CCS,
+acknowledgements, sections, appendix and lists. Bibliography records format
+through the ACM style both editions use.
 
-The Academic template uses native sections, an appendix, and lists. It translates
-standalone exercise labels into ACM description lists. Local page-break guards keep
-lens openings and prompt choices together. The template keeps the proceedings
-running-header switch described above. The Author template keeps its illustrated
-section covers, abstract and rights page, and linked TOC for its distinct layout.
+### Template compatibility
 
-Both PDFs have searchable text, bookmarks, and link destinations. The verified
-PDFs lack a structure tree. The current TeX installation rejects the modern
-`DocumentMetadata` tagging key in a test build, and ACM's documented full-tagging
-path uses LuaLaTeX with a different font path from the verified pdfLaTeX Type 1
-build. The Author illustrations have no PDF alternative text. These builds do not
-claim PDF/UA conformance or a validated assistive-technology reading order.
+The Academic build generates `acmart` from the
+[vendored and checksum-verified ACM 2.22 sources](paper/third_party/acmart/README.md).
+The organizer's [Hillside DOI patch](https://drive.google.com/file/d/1ls79MMzcZ3EULI17f96lzDiTT3WzuPjS/view?usp=sharing)
+is fetched separately with a pinned SHA-256. TODO: confirm redistribution
+permission for the Hillside patch before vendoring. The class keeps the native
+ACM publisher citation and uses the existing header adjustment to select the
+ACM proceedings furniture in `acmlarge` and suppress the journal footer.
+[Modern single-column PLoP-family precedent](https://www.plopcon.org/pastplops/2022/index.php?nav=sl-ploppaperscfp)
+
+The isolated [Academic tagging adapter](paper/academic-tagging.tex) connects
+ACM's custom front matter to LaTeX tagging: it exposes Title and Abstract,
+uses the tagged footnote writer, marks decorative rules as artifacts and
+puts proceedings rights after the citation in reading order. It preserves the
+upright third-level heading numerals using the native heading instance.
+The [Author template](template.tex) marks the illustrated cover and rights
+layout with semantic roles and uses LaTeX contents-line tagging for the
+custom short TOC. The Author title, abstract and appendix headings are tagged
+where the cover design places them. The dated LaTeX snapshot pins the tagging
+interfaces used by both adapters.

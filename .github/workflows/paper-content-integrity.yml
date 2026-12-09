@@ -30,7 +30,7 @@ jobs:
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - name: Build both PDFs for content verification
         id: build
-        run: bash scripts/build-paper-pdf.sh --install-deps
+        run: bash scripts/build-paper-pdf.sh --edition both
       - name: Check configured paper content
         id: content
         run: python3 -m scripts.paper.check_editions content "$RUNNER_TEMP"
@@ -39,7 +39,11 @@ jobs:
         if: ${{ always() && steps.build.outcome == 'success' }}
         run: |
           for edition in author academic; do
-            PAPER_EDITION="$edition" PAPER_PDF_PATH="assets/pdfs/circle3-paper-$edition.pdf" \
+            case "$edition" in
+              author) pdf=assets/pdfs/circle3-paper.pdf ;;
+              academic) pdf=assets/pdfs/5-basil.pdf ;;
+            esac
+            PAPER_EDITION="$edition" PAPER_PDF_PATH="$pdf" \
               python3 -m unittest discover -s tests/paper -p 'test_content.py' -v
           done
       - name: Upload content findings
