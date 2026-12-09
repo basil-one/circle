@@ -1,0 +1,22 @@
+{
+  "source_commit": "0efef64d19e6d32476f22b405282669da0798f38",
+  "dirty": false,
+  "artifacts": {
+    "author": {
+      "filename": "circle3-paper.pdf",
+      "sha256": "027a4037f57685a1e23d70a14af070e03734f97ab7d0b0f5522bfdcc45e38857",
+      "accessibility": "passed",
+      "content": "passed",
+      "links": "passed",
+      "rendering": "passed"
+    },
+    "academic": {
+      "filename": "5-basil.pdf",
+      "sha256": "d39e45b68b373031aa32b373256b6087d0469dcf06e82850ec78bf942efb55c1",
+      "accessibility": "passed",
+      "content": "passed",
+      "links": "advisory",
+      "rendering": "passed"
+    }
+  }
+}
