@@ -1369,7 +1369,7 @@ class CirclePDFBuilder:
             back_matter_markdown,
         )
         if self.edition == "academic":
-            from paper.academic import anchored_heading, back_matter, manuscript
+            from scripts.paper.academic import anchored_heading, back_matter, manuscript
 
             body = manuscript(
                 planned_sections,
@@ -1638,7 +1638,7 @@ class CirclePDFBuilder:
         return args, framing, framing_abstract, conclusion_main
 
     def _build_academic(self, markdown_content, output_path):
-        from paper.academic import build
+        from scripts.paper.academic import build
 
         framing = self.config["framing"]
         metadata = self.config["metadata"]

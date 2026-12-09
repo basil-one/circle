@@ -295,6 +295,15 @@ class PaperMarkdownAssemblyTests(unittest.TestCase):
             markdown.index("Thanks."), markdown.index(r"\bibliography{circle3-references}")
         )
 
+    def test_academic_builder_calls_the_proceedings_renderer(self):
+        metadata = self.builder.config["metadata"]
+        output = Path("candidate.pdf")
+        with patch("scripts.paper.academic.build") as render:
+            self.builder._build_academic("# Introduction", output)
+        markdown, variables, target = render.call_args.args
+        self.assertEqual((markdown, target), ("# Introduction", output))
+        self.assertEqual(variables["email"], metadata["email"])
+
 
 if __name__ == "__main__":
     unittest.main()
