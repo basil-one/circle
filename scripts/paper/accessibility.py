@@ -91,9 +91,7 @@ def scan_page_content(page, number):
             stack.pop()
         elif operator in PAINT:
             if not stack or stack[-1] == "other":
-                raise ValueError(
-                    f"Unmarked drawing operation {operator!r} on page {number}"
-                )
+                raise ValueError(f"Unmarked drawing operation {operator!r} on page {number}")
             counts[stack[-1]] += 1
     if stack:
         raise ValueError(f"Unclosed marked content on page {number}")
@@ -110,12 +108,8 @@ def scan_page_links(page, number):
         raise ValueError(f"Links lack structure tab order on page {number}")
     for link in links:
         action = link.get("/A", {})
-        if "/StructParent" not in link or (
-            action.get("/S") == "/GoTo" and "/SD" not in action
-        ):
-            raise ValueError(
-                f"Link lacks a structural parent or destination on page {number}"
-            )
+        if "/StructParent" not in link or (action.get("/S") == "/GoTo" and "/SD" not in action):
+            raise ValueError(f"Link lacks a structural parent or destination on page {number}")
     return len(links)
 
 
@@ -126,28 +120,18 @@ def check_semantics(nodes, edition):
         required |= {"/description", "/Aside", "/footnote"}
         names = {str(node.get("/T")) for node in nodes}
         if not {"Abstract", "Proceedings rights"} <= names:
-            raise ValueError(
-                "Academic abstract or rights lack a named structure element"
-            )
+            raise ValueError("Academic abstract or rights lack a named structure element")
     if required - roles.keys():
-        raise ValueError(
-            f"Missing {edition} structure roles: {sorted(required - roles.keys())}"
-        )
+        raise ValueError(f"Missing {edition} structure roles: {sorted(required - roles.keys())}")
     if edition == "author":
         expected = json.loads(ILLUSTRATIONS.read_text(encoding="utf-8")).values()
-        descriptions = [
-            str(node.get("/Alt", "")) for node in nodes if node["/S"] == "/Figure"
-        ]
-        if Counter(map(description_key, expected)) != Counter(
-            map(description_key, descriptions)
-        ):
+        descriptions = [str(node.get("/Alt", "")) for node in nodes if node["/S"] == "/Figure"]
+        if Counter(map(description_key, expected)) != Counter(map(description_key, descriptions)):
             raise ValueError(
                 "Author figure descriptions differ from the reviewed source collection"
             )
         if not roles["/TOCI"] or roles["/Table"]:
-            raise ValueError(
-                "Author contents or other layout blocks lack appropriate semantics"
-            )
+            raise ValueError("Author contents or other layout blocks lack appropriate semantics")
     return roles
 
 
@@ -181,9 +165,7 @@ def check_metadata(reader, config, edition):
             f"{notice['license_name']}. {notice.get('additional_text', '')}"
         ).strip()
         expected.add(rights)
-        attributes = {
-            value for element in xmp.iter() for value in element.attrib.values()
-        }
+        attributes = {value for element in xmp.iter() for value in element.attrib.values()}
         if notice["license_url"] not in attributes | values:
             raise ValueError("Author XMP license link missing")
     if expected - values:
@@ -199,9 +181,7 @@ def inspect_pdf(pdf, config, edition):
         raise ValueError(f"{pdf.name} has an incorrect document language")
     if not reader.outline or not reader.pages:
         raise ValueError(f"{pdf.name} must have pages and an outline")
-    roles = check_semantics(
-        list(structure_nodes(root["/StructTreeRoot"]["/K"])), edition
-    )
+    roles = check_semantics(list(structure_nodes(root["/StructTreeRoot"]["/K"])), edition)
     check_metadata(reader, config, edition)
     counts = Counter()
     for number, page in enumerate(reader.pages, 1):
@@ -209,14 +189,10 @@ def inspect_pdf(pdf, config, edition):
         counts["links"] += scan_page_links(page, number)
     if not counts["links"] or not counts["real"] or not counts["artifact"]:
         raise ValueError("Expected tagged content, links and layout artifacts")
-    fonts = subprocess.check_output(
-        ["pdffonts", pdf], text=True, timeout=60
-    ).splitlines()[2:]
+    fonts = subprocess.check_output(["pdffonts", pdf], text=True, timeout=60).splitlines()[2:]
     if not fonts or any(row.split()[-5:-2:2] != ["yes", "yes"] for row in fonts):
         raise ValueError(f"{pdf.name} must have embedded fonts with Unicode maps")
-    extracted = subprocess.check_output(
-        ["pdftotext", "-enc", "UTF-8", pdf, "-"], timeout=60
-    )
+    extracted = subprocess.check_output(["pdftotext", "-enc", "UTF-8", pdf, "-"], timeout=60)
     if "\ufffd" in extracted.decode("utf-8"):
         raise ValueError(f"{pdf.name} has replacement characters in its text")
     return {

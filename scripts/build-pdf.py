@@ -925,7 +925,9 @@ class CirclePDFBuilder:
             level = "subsection" if kind == "pattern" else "section"
             if kind in {"section", "conclusion"}:
                 label = rf"\textbf{{{label}}}"
-            lines.append(rf"\contentsline{{{level}}}{{{label}}}{{\pageref*{{{anchor}}}}}{{{anchor}}}")
+            lines.append(
+                rf"\contentsline{{{level}}}{{{label}}}{{\pageref*{{{anchor}}}}}{{{anchor}}}"
+            )
         lines.append(r"\end{CircleTOC}")
         return "\n".join(lines)
 
@@ -1088,13 +1090,19 @@ class CirclePDFBuilder:
             )
 
     @staticmethod
-    def _keep_author_lens_ratings(body: str) -> str:
-        """Reserve room for a numbered rating prompt and the start of its scale."""
+    def _keep_author_lens_prompts(body: str) -> str:
+        """Reserve room for rating prompts and short reflection lists."""
         rating = re.compile(r"(?m)^[-+*] .+ \(\d+[–-]\d+\)$")
         blocks = re.split(r"(?m)(?=^#{1,3} )", body)
         for index, block in enumerate(blocks):
             if re.match(r"### \d+\. ", block) and rating.search(block):
                 blocks[index] = "\\Needspace{7\\baselineskip}\n\n" + block
+            elif block.startswith("## Reflection\n"):
+                blocks[index] = re.sub(
+                    r"(?m)^([^\n]+:\n\n(?=(?:- [^\n]+\n){1,3}\n))",
+                    lambda lead: "\\Needspace{6\\baselineskip}\n\n" + lead[0],
+                    block,
+                )
         return "".join(blocks)
 
     def _render_pdf_patterns(
@@ -1116,7 +1124,7 @@ class CirclePDFBuilder:
             page_break_needed = False
             body = str(pattern.get("body") or "")
             if appendix:
-                body = self._keep_author_lens_ratings(body)
+                body = self._keep_author_lens_prompts(body)
             chunks.append(self._rewrite_pdf_internal_links(body, permalink_to_anchor))
             page_break_needed = True
         return page_break_needed
