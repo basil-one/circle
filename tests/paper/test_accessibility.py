@@ -96,7 +96,7 @@ class PDFValidationTests(unittest.TestCase):
             results = [
                 {"editions": {"academic": status}} for status in ("passed", "advisory", "passed")
             ]
-            source = {"source_commit": "a" * 40}
+            source = {"source_commit": "a" * 40, "dirty": False}
             with (
                 patch.object(build, "OUTPUT", output),
                 patch.object(build, "run_capability", side_effect=results),
@@ -104,6 +104,7 @@ class PDFValidationTests(unittest.TestCase):
                 self.assertTrue(build.verify_preview(output, source, verified))
             report = json.loads((output / "paper-review-report.json").read_text())
             self.assertEqual(report["source_commit"], source["source_commit"])
+            self.assertFalse(report["dirty"])
             self.assertEqual(report["artifacts"]["academic"]["sha256"], verified["academic"])
             self.assertEqual(report["artifacts"]["academic"]["links"], "advisory")
             pdf.write_bytes(b"different bytes")

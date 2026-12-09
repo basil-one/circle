@@ -83,7 +83,11 @@ def verify_preview(evidence, provenance, verified):
             "accessibility": "passed",
             **{capability: results[edition] for capability, results in outcomes.items()},
         }
-    report = {"source_commit": provenance["source_commit"], "artifacts": artifacts}
+    report = {
+        "source_commit": provenance["source_commit"],
+        "dirty": provenance["dirty"],
+        "artifacts": artifacts,
+    }
     (evidence / "paper-review-report.json").write_text(
         json.dumps(report, indent=2) + "\n", encoding="utf-8"
     )
