@@ -1,9 +1,6 @@
-output:
-  filename: circle3-paper.pdf
-  directory: assets/pdfs
-
 metadata:
-  title: Circle3 - Three Guiding Moves for Leading Difficult Change
+  title: Circle3
+  subtitle: Three Guiding Moves for Leading Difficult Change
   author: Michael Basil
   date: November 2026
   email: michael@basil.one
@@ -34,8 +31,6 @@ proceedings:
   doi_registration_pending: true
 
 framing:
-  title: Circle3
-  subtitle: Three Guiding Moves for Leading Difficult Change
   images:
     - images/index.png
     - images/method.png

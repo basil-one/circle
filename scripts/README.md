@@ -14,17 +14,13 @@ bash scripts/build-paper-pdf.sh --edition academic # Academic
 bash scripts/build-paper-pdf.sh --edition both     # Quality Gate and editorial preview
 ```
 
-The bootstrap supplies the SHA-256-pinned TeX Live index to both TeX Live
-commands. TeX Live fetches packages in parallel, verifies the repository
-signature and checks the package containers against the index. The bootstrap also verifies the installer,
-Pandoc, Author fonts, veraPDF 1.30.4 and the hash-locked Python wheel. It caches
-installations under a fingerprint of the bootstrap and Python requirements
-in `CIRCLE_PAPER_TOOLS` when set, or the runner/user cache otherwise. It checks
-prerequisites on reuse and reinstalls an interrupted or invalid installation.
-Java, Poppler and GPG come from the runner or the OS package repository.
-Both editions must pass the veraPDF
-PDF/UA-2 + Tagged PDF profile with zero failed rules or checks and the PDF
-structure audit before the build exposes their output.
+The bootstrap verifies the installer, TeX Live index, Pandoc, fonts, veraPDF
+and Python wheel against pinned hashes. TeX Live verifies the index signature
+and fetches packages in parallel, checking their hashes against that index.
+The bootstrap checks prerequisites before reusing a fingerprinted installation
+under `CIRCLE_PAPER_TOOLS` or the runner/user cache. Java, Poppler and GPG come
+from the runner or OS package repository. Both editions must pass veraPDF's
+PDF/UA-2 + Tagged PDF profile and the PDF structure audit before output.
 
 Dependency Review and Dependabot cover dependencies visible to the repository's
 dependency graph. Check upstream security and licensing information when
@@ -89,24 +85,15 @@ and Quality Pulse verify the public Author release identity, downloads and parit
 
 ## Inputs
 
-- `scripts/plop.paper.config.yaml` — build config (strict)
-- `scripts/template.tex` and `scripts/paper/academic.tex` — edition templates
-- `scripts/paper/` — content, link, rendering, and publication integrity validators
-- `tests/paper/` — paper build, release helper, and validator tests
-- `scripts/content/*.md` — longform markdown blocks referenced by the config
-- `_moves/*.md`, `_lenses/*.md` — pattern sources (web + PDF share these)
+[The paper configuration](plop.paper.config.yaml) points to shared Markdown
+in `scripts/content/`, `_moves/` and `_lenses/`. Its title and subtitle
+appear separately on the illustrated cover and together in the document title.
+The title alone is the ACM running title. `framing` describes the Author
+presentation and `proceedings` supplies Academic publication metadata.
 
-## Config shape (top-level)
-
-- `output`: `filename`, `directory`
-- `metadata`: `title`, `author`, `date`, `url`, `email`, `language`, `keywords`
-- `proceedings`: Academic affiliation, CCS code and descriptor, conference, year, ISBN, DOI, and registration status
-- `framing`: cover/abstract/TOC labels + cover images + `abstract_file` and optional `copyright_notice`
-- `body`: `introduction_file` + `back_matter_file` (+ labels/anchors/include flags)
-- `sections`: ordered pattern sections with `intro_image` and `patterns[]` entries
-- `conclusion`: final page (image + main text file + CTA)
-
-Inline markdown in YAML is not supported; use `*_file` keys.
+The edition determines its engine and filename. The low-level
+`scripts/build-pdf.py CONFIG` command accepts `--edition` and an optional
+`--output-directory`. Use the build script above for verified outputs.
 
 ### Scholarly sources and PDF structure
 
@@ -119,13 +106,6 @@ BibTeX through Latexmk with the pinned ACM reference style for numeric labels an
 active bibliography links. Back-matter headings come from the shared Markdown.
 The templates use Natbib's public bibliography-heading hook to keep a single
 References heading and preserve its distinct navigation target.
-
-Shared title, author, email, language and keywords come from `metadata`.
-`proceedings` supplies the Academic affiliation, CCS, event, year, ISBN and DOI.
-The templates publish edition-specific rights in the PDF and XMP. The Academic
-template uses native ACM title, affiliation, corresponding author, abstract, CCS,
-acknowledgements, sections, appendix and lists. Bibliography records format
-through the ACM style both editions use.
 
 ### Template compatibility
 

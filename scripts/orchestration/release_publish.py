@@ -12,6 +12,7 @@ import time
 from datetime import UTC, datetime
 from pathlib import Path
 
+from scripts.common.paper_editions import OUTPUT_DIRECTORY, filename
 from scripts.paper.release import (
     REPOSITORY,
     ReleaseError,
@@ -47,7 +48,7 @@ CHECKS = (
 EXPECTED_CHECK_APP_ID = 15368
 SHA = re.compile(r"[0-9a-f]{40}")
 BUILDER = "scripts/build-paper-pdf.sh"
-PDF = Path("assets/pdfs/circle3-paper.pdf")
+PDF = OUTPUT_DIRECTORY / filename("author")
 BOT = (
     "-c",
     "user.name=github-actions[bot]",

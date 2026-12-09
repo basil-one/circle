@@ -1,4 +1,4 @@
-"""Shared citation markup and BibTeX inputs for the two paper editions."""
+"""Shared scholarly metadata, citation markup, and BibTeX inputs."""
 
 import hashlib
 import json
@@ -18,6 +18,10 @@ BIBLIOGRAPHY_MARKDOWN = (
     "\\bibliography{circle3-references}\n"
     "```"
 )
+
+
+def full_title(metadata):
+    return f"{metadata['title']} - {metadata['subtitle']}"
 
 
 def reveal_citations(markdown):

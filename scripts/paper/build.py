@@ -9,17 +9,15 @@ import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from scripts.common.paper_editions import EDITIONS, filename
+from scripts.common.paper_editions import EDITIONS, ENGINES, filename
+from scripts.common.paper_editions import OUTPUT_DIRECTORY as OUTPUT
 from scripts.paper.accessibility import check_verapdf, inspect_pdf
 from scripts.paper.builder import CirclePDFBuilder
 from scripts.paper.check_editions import CAPABILITIES, run_capability
 
 CONFIG = "scripts/plop.paper.config.yaml"
-OUTPUT = Path("assets/pdfs")
 TOOLS = {
     "pandoc": ["pandoc", "--version"],
-    "author": ["lualatex", "--version"],
-    "academic": ["pdflatex", "--version"],
     "validator": ["verapdf", "--version"],
 }
 
@@ -56,7 +54,7 @@ def build_edition(edition, evidence, provenance, config):
         data = {
             **provenance,
             "edition": edition,
-            "engine": first_line(TOOLS[edition]),
+            "engine": first_line([ENGINES[edition], "--version"]),
             "filename": name,
             "sha256": sha256(pdf),
             "inspection": inspection,
