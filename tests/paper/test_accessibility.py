@@ -1,9 +1,12 @@
 import json
 import os
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
+
+from pypdf import PdfReader
 
 from scripts.paper import accessibility, build
 from scripts.paper.builder import CirclePDFBuilder
@@ -148,3 +151,65 @@ class PDFValidationTests(unittest.TestCase):
                 self.assertEqual(evidence["roles"]["/Title"], 1)
                 if edition == "author":
                     self.assertEqual(evidence["roles"]["/Figure"], 12)
+
+    def test_proceedings_metadata_rejects_conflicts_and_journal_fields(self):
+        pdf = os.environ.get("PAPER_ACADEMIC_PDF_PATH")
+        if not pdf:
+            self.skipTest("requires the same-cycle Academic PDF")
+        source = PdfReader(pdf)
+        config = CirclePDFBuilder("scripts/plop.paper.config.yaml").config
+        accessibility.check_metadata(source, config, "academic")
+        stream = source.root_object["/Metadata"]
+        original = stream.get_data()
+        reader = Mock(root_object={"/Metadata": Mock(get_data=Mock(return_value=original))})
+        reader.metadata = dict(source.metadata)
+        for key in ("/Title", "/Author", "/Subject"):
+            with self.subTest(key=key), patch.dict(reader.metadata, {key: "Conflicting value"}):
+                with self.assertRaisesRegex(ValueError, f"Info {key} disagrees"):
+                    accessibility.check_metadata(reader, config, "academic")
+        for before, after, field in (
+            (b">book<", b">journal<", "aggregationType"),
+            (b"</prism:isbn>", b"</prism:isbn><prism:volume>32</prism:volume>", "volume"),
+            (b"</prism:isbn>", b"</prism:isbn><prism:number>4</prism:number>", "number"),
+            (b"People, and Practices", b"People, &amp;amp; Practices", "publicationName"),
+        ):
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, field):
+                reader.root_object["/Metadata"].get_data.return_value = original.replace(
+                    before, after
+                )
+                accessibility.check_metadata(reader, config, "academic")
+
+    def test_manuscript_arrows_are_text_and_keep_their_directions(self):
+        for edition in ("author", "academic"):
+            with self.subTest(edition=edition):
+                pdf = os.environ.get(f"PAPER_{edition.upper()}_PDF_PATH")
+                if not pdf:
+                    self.skipTest("requires same-cycle generated PDFs")
+                root = PdfReader(pdf).root_object["/StructTreeRoot"]
+                roles = {node["/S"] for node in accessibility.structure_nodes(root["/K"])}
+                # The current manuscript has no equations. Its former Formula tags were arrows.
+                self.assertNotIn("/Formula", roles)
+                text = subprocess.check_output(["pdftotext", "-enc", "UTF-8", pdf, "-"], text=True)
+                text = " ".join(text.split())
+                for passage in (
+                    "sense → categorize → respond",
+                    "sense → analyze → respond",
+                    "probe → sense → respond",
+                    "act → sense → respond",
+                    "Survival → Neutrality",
+                    "Neutrality → Generative",
+                ):
+                    self.assertIn(passage, text)
+
+    def test_author_introduction_headings_are_one_level_below_the_introduction(self):
+        pdf = os.environ.get("PAPER_AUTHOR_PDF_PATH")
+        if not pdf:
+            self.skipTest("requires the same-cycle Author PDF")
+        root = PdfReader(pdf).root_object["/StructTreeRoot"]
+        titles = set()
+        for node in accessibility.structure_nodes(root["/K"]):
+            if node["/S"] == "/subsection-heading":
+                titles.add(node.get("/T"))
+        self.assertTrue(
+            {"Audience and boundaries", "How to read and use the Moves", "Pattern format"} <= titles
+        )

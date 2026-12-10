@@ -746,21 +746,8 @@ class CirclePDFBuilder:
         return "".join(replacements.get(ch, ch) for ch in str(text))
 
     def _replace_unicode_arrows(self, text: str) -> str:
-        """Replace Unicode arrows with LaTeX-rendered arrows.
-
-        This avoids "missing glyph" issues when the selected text font doesn't
-        include symbols like U+2192 (→).
-        """
-        if not text:
-            return "" if text is None else text
-
-        replacements = {
-            # Use Pandoc/LaTeX math so we don't depend on the text font having U+2192.
-            "→": r"$\rightarrow$",
-        }
-        for src, dst in replacements.items():
-            text = str(text).replace(src, dst)
-        return text
+        """Use the edition's text glyph for the manuscript's right arrow."""
+        return text.replace("→", r"\textrightarrow{}")
 
     def _infer_pattern_title(
         self, pattern_file: str, frontmatter: Dict[str, Any], body: str
@@ -1086,9 +1073,13 @@ class CirclePDFBuilder:
     ) -> None:
         heading, _, body = markdown.strip().partition("\n")
         title = self._escape_latex_text(heading.removeprefix("## "))
-        chunks.append(f"```{{=latex}}\n{self._named_heading(title, anchor)}\n```")
+        # The introduction's italic display headings are direct children of its H1.
+        chunks.append(
+            f"```{{=latex}}\n{self._named_heading(title, anchor)}\n"
+            "\\begingroup\n\\EditInstance{heading}{subsubsection}{level=2}\n```"
+        )
         self._append_pdf_markdown(chunks, body, permalink_to_anchor)
-        chunks.append("```{=latex}\n\\newpage\n```")
+        chunks.append("```{=latex}\n\\par\n\\endgroup\n\\newpage\n```")
 
     @staticmethod
     def _named_heading(label, anchor):
