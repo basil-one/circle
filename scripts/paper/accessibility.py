@@ -166,6 +166,7 @@ def expected_metadata(config, edition):
             {
                 "prism:doi": {proceedings["doi"]},
                 "prism:isbn": {proceedings["isbn"]},
+                "prism:aggregationType": {"book"},
                 "prism:publicationName": {
                     f"Proceedings of {proceedings['conference']} ({proceedings['conference_short']})"
                 },
@@ -190,11 +191,27 @@ def expected_metadata(config, edition):
 
 def check_metadata(reader, config, edition):
     xmp = ElementTree.fromstring(reader.root_object["/Metadata"].get_data())
-    for field, expected in expected_metadata(config, edition).items():
+    fields = expected_metadata(config, edition)
+    for field, expected in fields.items():
         elements = xmp.findall("rdf:RDF/rdf:Description/" + field, XMP)
         values = {" ".join((element.text or "").split()) for element in elements}
         if values != expected:
             raise ValueError(f"Incorrect {edition} XMP property {field.split('/')[0]}")
+    if edition == "academic":
+        check_proceedings_properties(reader.metadata, xmp, fields)
+
+
+def check_proceedings_properties(info, xmp, fields):
+    for field in ("prism:volume", "prism:number"):
+        if xmp.find("rdf:RDF/rdf:Description/" + field, XMP) is not None:
+            raise ValueError(f"Unexpected Academic journal XMP property {field}")
+    for key, field in (
+        ("/Title", "dc:title" + DEFAULT_TEXT),
+        ("/Author", "dc:creator/rdf:Seq/rdf:li"),
+        ("/Subject", "dc:description" + DEFAULT_TEXT),
+    ):
+        if str((info or {}).get(key, "")) not in fields[field]:
+            raise ValueError(f"Academic PDF Info {key} disagrees with XMP")
 
 
 def check_fonts(report, filename):

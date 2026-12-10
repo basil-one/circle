@@ -45,6 +45,8 @@
 \setmainfont{NotoSans-Regular.ttf}[BoldFont=NotoSans-Bold.ttf,ItalicFont=NotoSans-Italic.ttf,BoldItalicFont=NotoSans-BoldItalic.ttf]
 \newfontfamily\headingfont{NotoSerif-Regular.ttf}[BoldFont=NotoSerif-Bold.ttf,ItalicFont=NotoSerif-Italic.ttf,BoldItalicFont=NotoSerif-BoldItalic.ttf]
 \newfontfamily\circlebulletfont{DejaVuSans.ttf}
+% Keep the existing Computer Modern arrow glyph in the text flow.
+\DeclareRobustCommand{\textrightarrow}{{\usefont{OMS}{cmsy}{m}{n}\symbol{33}}}
 \definecolor{headingcolor}{HTML}{1F3F3F}
 \setcounter{secnumdepth}{0}
 

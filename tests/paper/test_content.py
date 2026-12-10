@@ -166,7 +166,7 @@ class PaperContentTests(unittest.TestCase):
             "#### Another prompt\n\nA separate paragraph.",
         )
 
-    def test_academic_metadata_uses_the_rendered_affiliation(self):
+    def test_academic_metadata_validates_the_rendered_proceedings(self):
         first_page = (
             "MICHAEL BASIL, Self, USA\n"
             "Human-centered computing → Collaborative and social computing theory, concepts and paradigms\n"
@@ -186,9 +186,19 @@ class PaperContentTests(unittest.TestCase):
             "scripts.paper.academic.subprocess.check_output", return_value=first_page
         ) as extract:
             verify_proceedings_metadata(Path("candidate.pdf"), metadata)
-            extract.return_value = first_page.replace("Self, USA", "Self")
-            with self.assertRaisesRegex(ValueError, "Self, USA"):
-                verify_proceedings_metadata(Path("candidate.pdf"), metadata)
+            for text, error in (
+                (first_page.replace("Self, USA", "Self"), "Self, USA"),
+                (first_page + "People &amp; Practices", "escaped entity"),
+                (first_page + "\fTrans., Vol. 32, No. 4, Article 13.", "journal metadata"),
+                (first_page + "\fTrans., Volume 19, Issue 2", "journal metadata"),
+                (first_page + "\fPublication date: April 2027.", "journal metadata"),
+            ):
+                with (
+                    self.subTest(error=error, text=text),
+                    self.assertRaisesRegex(ValueError, error),
+                ):
+                    extract.return_value = text
+                    verify_proceedings_metadata(Path("candidate.pdf"), metadata)
 
 
 @unittest.skipUnless(os.environ.get("PAPER_PDF_PATH"), "requires same-cycle generated PDF")

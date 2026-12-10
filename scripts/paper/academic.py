@@ -183,6 +183,8 @@ def verify_format(pdf):
 def verify_proceedings_metadata(pdf, metadata):
     text = subprocess.check_output(["pdftotext", "-layout", pdf, "-"], text=True, timeout=60)
     first_page = " ".join(text.split("\f", 1)[0].split())
+    if re.search(r"&(?:amp|apos|quot|lt|gt|nbsp|#\d+|#x[0-9a-f]+);", first_page, re.I):
+        raise ValueError("Academic first page contains a literal escaped entity")
     expected = (
         f"{metadata['ccs_domain']} → {metadata['ccs_topic']}",
         f"{metadata['conference_short']}, {metadata['conference_date']}, {metadata['venue']}",
@@ -198,5 +200,9 @@ def verify_proceedings_metadata(pdf, metadata):
     missing = [item for item in expected if item not in first_page]
     if missing:
         raise ValueError(f"Missing Academic proceedings metadata: {', '.join(missing)}")
-    if re.search(r"Publication date:|Vol\.\s*1,\s*No\.\s*1", text):
+    if re.search(
+        r"\b(?:Publication\s+date\s*:|(?:Vol\.|Volume)\s*\d+\s*,\s*(?:No\.|Issue)\s*\d+)",
+        text,
+        re.I,
+    ):
         raise ValueError("Academic PDF contains generic ACM journal metadata")

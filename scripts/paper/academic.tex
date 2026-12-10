@@ -2,6 +2,8 @@
   tagging-setup={math/setup=mathml-SE}}
 \PassOptionsToPackage{destlabel}{hyperref}
 \documentclass[acmlarge]{acmart}
+% Keep acmart's NewTX arrow glyph in the text flow, including in CCS.
+\DeclareRobustCommand{\textrightarrow}{{\usefont{LMS}{ntxsy}{m}{n}\symbol{33}}}
 \input{HillsidePatch-doi.tex}
 \usepackage{needspace}
 \input{academic-tagging.tex}
