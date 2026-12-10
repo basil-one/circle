@@ -157,7 +157,7 @@ Boards and residents used shared agreements and governing principles to work thr
 - [Establish the Circle](/moves/establish/){: data-ga-event="learn_more" data-ga-label="reconcile_to_establish"} – When reconciling an intention needs a stable place for recurring dialogue, establishing a Circle can provide one.
 - [Integrate the Conversation](/moves/integrate/){: data-ga-event="learn_more" data-ga-label="reconcile_to_integrate"} – When differing interpretations or tension prevent the group from revising its intention together, integrative facilitation can help surface what is missing.
 
-### [Fearless Change Patterns](https://fearlesschangepatterns.com){: data-ga-event="external_link" data-ga-label="reconcile_to_fearless_change"}
+### [Fearless Change Patterns](https://fearlesschangepatterns.com){: data-ga-event="external_link" data-ga-label="reconcile_to_fearless_change"}<!-- [@manns-rising-2005] -->
 
 These patterns offer complementary ways to keep shared intention relevant and actionable.
 

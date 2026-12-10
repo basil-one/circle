@@ -70,11 +70,7 @@ class PaperReleaseTests(unittest.TestCase):
             code_quality,
         )
         self.assertIn("run: bash scripts/build-paper-pdf.sh", integrity)
-        self.assertIn("rm -f assets/pdfs/circle3-paper.pdf", build_script)
-        self.assertIn("python3 scripts/build-pdf.py scripts/plop.paper.config.yaml", build_script)
-        self.assertIn("test -s assets/pdfs/circle3-paper.pdf", build_script)
-        self.assertIn("pdfinfo -isodates assets/pdfs/circle3-paper.pdf", build_script)
-        self.assertIn("poppler-utils", build_script)
+        self.assertIn(' -m scripts.paper.build "$@"', build_script)
         self.assertIn("name: circle3-paper-preview", integrity)
         self.assertIn("SOURCE_SHA:", integrity)
         self.assertIn("contents: read", preview)

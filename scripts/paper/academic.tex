@@ -1,0 +1,71 @@
+\DocumentMetadata{lang=$language$,pdfversion=2.0,pdfstandard=ua-2,tagging=on,
+  tagging-setup={math/setup=mathml-SE}}
+\PassOptionsToPackage{destlabel}{hyperref}
+\documentclass[acmlarge]{acmart}
+% Keep acmart's NewTX arrow glyph in the text flow, including in CCS.
+\DeclareRobustCommand{\textrightarrow}{{\usefont{LMS}{ntxsy}{m}{n}\symbol{33}}}
+\input{HillsidePatch-doi.tex}
+\usepackage{needspace}
+\input{academic-tagging.tex}
+\providecommand{\tightlist}{}
+
+\settopmatter{printacmref=true,printfolios=true}
+\makeatletter
+% In acmlarge, acmConference sets the citation and rights metadata but leaves
+% the journal footer enabled. Select the class's proceedings heads and folios.
+\@ACM@journal@bibstrip@or@togfalse
+\makeatother
+\renewcommand{\acksname}{Acknowledgements}
+% The unnumbered References heading carries the named PDF destination.
+\renewcommand{\bibsection}{}
+\citestyle{acmnumeric}
+
+% Leave room for the complete venue in the proceedings running head.
+\title[$short_title$]{$title$}
+\author{$author$}
+\authornote{Correspondence: \href{mailto:$email$}{$email$}}
+\email{$email$}
+\affiliation{%
+  \institution{$institution$}
+  \city{$city$}
+  \state{$state$}
+  \country{$country$}
+}
+\keywords{$keywords$}
+\begin{CCSXML}
+<ccs2012>
+  <concept>
+    <concept_id>$ccs_id$</concept_id>
+    <concept_desc>$ccs_domain$~$ccs_topic$</concept_desc>
+    <concept_significance>500</concept_significance>
+  </concept>
+</ccs2012>
+\end{CCSXML}
+\ccsdesc[500]{$ccs_domain$~$ccs_topic$}
+\copyrightyear{$year$}
+\acmYear{$year$}
+\setcopyright{rightsretained}
+\acmConference[$conference_short$]{$conference$}{$conference_date$}{$venue$}
+\hillsideISBN{$isbn$}
+\hillsideDOI{$doi$}
+\hypersetup{
+  pdfdoi={$doi$},
+  pdfpublication={Proceedings of $conference$ ($conference_short$)},
+  pdfpubtype={book},
+  pdfcopyright={© $year$ Copyright held by the owner/author(s).}
+}
+% The PDF management backend accepts the ISBN key but does not emit it.
+\ExplSyntaxOn
+\pdfmeta_xmp_add:n {<prism:isbn>$isbn$</prism:isbn>}
+\ExplSyntaxOff
+
+\begin{document}
+\begin{abstract}
+$abstract$
+\end{abstract}
+\maketitle
+\tagstructuse{circle-proceedings-rights}
+\hypersetup{pdfsubject={{$ccs_domain$ / $ccs_topic$}}}
+\hypertarget{$abstract_anchor$}{}
+$body$
+\end{document}

@@ -265,7 +265,7 @@ function placementDiagnostics(files) {
 function boundaryDiagnostics(files, sourceFor = (path) => readFileSync(resolve(repositoryRoot, path), 'utf8')) {
   const errors = [];
   for (const path of files.filter((file) => file.startsWith('scripts/') && /\.(?:mjs|py|js)$/.test(file))) {
-    const domain = path.split('/')[1];
+    const domain = path === 'scripts/build-pdf.py' ? 'paper' : path.split('/')[1];
     const contents = sourceFor(path);
     if (/\bfrom\s+tests(?:\.|\s+import)|\bimport\s+tests(?:\.|['"])/.test(contents)) {
       errors.push(`${path}: production scripts cannot import test code; move shared support into scripts/<domain> or scripts/common.`);
@@ -444,6 +444,14 @@ test('repository architecture, placement, boundaries, and references are enforce
   assert.match(
     boundaryDiagnostics(['scripts/site/bad_import.mjs'], () => "import { x } from '../../tests/site/helper.js';")[0],
     /production scripts cannot import test code/
+  );
+  assert.deepEqual(
+    boundaryDiagnostics(['scripts/build-pdf.py'], () => 'from scripts.paper import scholarly\nfrom scripts.common import pdf'),
+    []
+  );
+  assert.match(
+    boundaryDiagnostics(['scripts/build-pdf.py'], () => 'from scripts.site import build')[0],
+    /paper production code cannot depend on scripts\/site/
   );
 
   const packageJson = JSON.parse(await readFile(new URL('../../package.json', import.meta.url), 'utf8'));

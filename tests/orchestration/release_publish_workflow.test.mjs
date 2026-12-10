@@ -15,6 +15,7 @@ test('Release Publish runs only on a serialized manual main dispatch', async () 
   assert.match(yaml, /group: paper-publication\n  cancel-in-progress: false/);
   assert.match(yaml, /jobs:\n  release-publish:\n    name: Release Publish\n    if: github.ref == 'refs\/heads\/main'/);
   assert.match(yaml, /fetch-depth: 0/);
+  assert.match(yaml, /persist-credentials: false/);
   assert.match(yaml, /GH_TOKEN: \$\{\{ github.token \}\}/);
   assert.match(yaml, /python3 -m scripts\.orchestration\.release_publish --version "\$VERSION"/);
   const quality = await readFile(new URL('common-code-quality.yml', workflows), 'utf8');

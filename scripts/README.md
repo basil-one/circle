@@ -1,153 +1,136 @@
-# PDF build (Circle3 / PLoP paper)
+# Circle3 paper builds and releases
 
-Build the Circle3 PLoP paper PDF using Pandoc + a LaTeX PDF engine (default: `xelatex`).
+Both editions use the shared manuscript, metadata and BibTeX records. The illustrated
+Author edition uses LuaLaTeX and Noto fonts. The Academic edition uses pdfLaTeX and the
+single-column `acmlarge` proceedings format with embedded Unicode-mapped Type 1 fonts.
 
-## Prerequisites
+## Build and verify
 
-This pipeline shells out to external tools:
+From the repository root on Debian or Ubuntu (x86-64), run one of these commands.
 
-- **Pandoc** (`pandoc`) — converts the assembled Markdown into PDF.
-- **TeX/LaTeX** (TeX Live) — provides the PDF engine. Default is **XeLaTeX** (`xelatex`).
-- **Fonts + fontconfig** — the LaTeX template uses system fonts (via `fontspec`). The default styling expects **Noto Sans**.
-
-### Linux (Debian/Ubuntu)
-
-Install everything needed for the default config (`--pdf-engine=xelatex` + Noto fonts):
-
-```bash
-sudo apt-get update
-sudo apt-get install -y \
-  pandoc \
-  texlive-xetex \
-  texlive-latex-recommended \
-  texlive-latex-extra \
-  texlive-fonts-recommended \
-  fontconfig \
-  fonts-noto-core \
-  fonts-noto-ui-core
-
-# Refresh font cache (usually automatic, but helpful in containers)
-fc-cache -f -v
+```sh
+bash scripts/build-paper-pdf.sh                   # Author, as used by Release Publish
+bash scripts/build-paper-pdf.sh --edition academic # Academic
+bash scripts/build-paper-pdf.sh --edition both     # Quality Gate and editorial preview
 ```
 
-Quick sanity checks:
+The bootstrap verifies the installer, TeX Live index, Pandoc, fonts, veraPDF
+and Python wheel against pinned hashes. TeX Live verifies the index signature
+and fetches packages in parallel, checking their hashes against that index.
+The bootstrap checks prerequisites before reusing a fingerprinted installation
+under `CIRCLE_PAPER_TOOLS` or the runner/user cache. Build provenance records the
+snapshot stamped by that verified bootstrap. Java, Poppler and GPG come
+from the runner or OS package repository. Both editions must pass veraPDF's
+PDF/UA-2 + Tagged PDF profile and the PDF structure audit before output.
 
-```bash
-pandoc --version
-xelatex --version
-fc-match "Noto Sans"
-```
+Dependency Review and Dependabot cover dependencies visible to the repository's
+dependency graph. Check upstream security and licensing information when
+refreshing the shell-pinned tools or the vendored ACM sources.
 
-#### Common errors and what to install (Linux)
+| Edition | Verified output | Distribution |
+| --- | --- | --- |
+| Author | `assets/pdfs/circle3-paper.pdf` | Public Paper download through GitHub Releases |
+| Academic | `assets/pdfs/5-basil.pdf` | On-demand preview artifact for review and approval |
 
-- `bash: pandoc: command not found`
+[Paper Preview](../.github/workflows/paper-preview.yml) requires the full source
+commit SHA and verifies the checkout before building. Select a workflow ref that
+contains the current preview workflow. It runs Content, Link and Rendering
+Integrity on the exact verified outputs before uploading the
+`circle3-paper-preview` artifact. The artifact contains both PDFs, the detailed
+reports and `evidence/paper-review-report.json`, which ties the checks to the
+source SHA and each PDF's SHA-256. A link advisory remains visible in the report.
 
-  ```bash
-  sudo apt-get update
-  sudo apt-get install -y pandoc
-  ```
+For a submission handoff, confirm the report records a clean checkout, check its
+source SHA against the revision approved for submission, and review its Quality Gate
+results. Compare `sha256sum 5-basil.pdf`
+with the Academic entry in `paper-review-report.json`, review the exact PDF and
+its check results, and record the source SHA, checksum and preview run link with
+the editorial approval. Use those approved bytes for human submission. The
+submission filename uses Pasture 5 and the DOI retains the zero in
+`10.64346/PLoP2026p05`.
 
-- `PDF engine 'xelatex' is not installed`
+[Paper Build Integrity](../.github/workflows/paper-build-integrity.yml) also
+uploads both verified outputs. Paper Content, Link and Rendering Integrity
+independently build both editions. Quality Pulse reports their results.
+[The quality capability inventory](../.github/QUALITY.md#capabilities-in-operation)
 
-  ```bash
-  sudo apt-get update
-  sudo apt-get install -y texlive-xetex
-  ```
+### Editorial accessibility review
 
-- `Package fontspec Error: The font "Noto Sans" cannot be found`
+Review the [12 Author illustration descriptions](content/author-illustrations.json)
+against the image paths and their context in the PDF. In a PDF 2.0 reader with a
+screen reader, navigate by heading and link. Check that Author cover, abstract,
+both rights notices, contents and illustrations are announced in order. Tab through
+the contents and follow Acknowledgements and References, which have separate
+destinations. In the Academic PDF, read the title, author, abstract, classification,
+citation, correspondence and proceedings rights, then follow a citation to its
+reference. Listen for the right arrows in the classification and in both editions’
+Leadership Lenses. Check that rules and repeated folios do not interrupt reading.
+Review reflow and page breaks visually in both PDFs.
+Machine validation covers PDF structure and automated PDF/UA requirements. Reader
+behavior, readability and description accuracy require editorial verification.
 
-  ```bash
-  sudo apt-get update
-  sudo apt-get install -y fonts-noto-core fonts-noto-ui-core fontconfig
-  fc-cache -f -v
-  ```
+## Reviewed release and recovery
 
-  If you don’t want to install Noto, change the template/config to a font that exists in your environment.
+Follow [the repository release conventions](../.github/CONVENTIONS.md#changelog-and-releases)
+and use [Release Publish](../.github/workflows/release-publish.yml) for an authorized
+version. The existing changelog-only PR goes through the Quality Gate before
+publication. GitHub Releases serves the stable Author file `circle3-paper.pdf`
+and versioned `circle3-paper-vX.Y.Z.pdf` with byte-identical content.
+[The public Paper download](https://github.com/basil-one/circle/releases/latest/download/circle3-paper.pdf)
 
-### macOS
-
-```bash
-brew install pandoc
-brew install --cask mactex-no-gui
-```
-
-If you hit a `Noto Sans` error, install the font (or change `mainfont`/template settings if applicable):
-
-```bash
-brew install --cask font-noto-sans
-```
-
-### Notes
-
-- The PDF engine is configurable via `pdf_engine` in `scripts/plop.paper.config.yaml` (or under `output.pdf_engine`). The default is `xelatex`.
-- The build script checks for `pandoc` and the selected PDF engine on `PATH`. Missing fonts show up later as a LaTeX `fontspec` error.
-
-## Run
-
-```bash
-python3 scripts/build-pdf.py scripts/plop.paper.config.yaml
-```
-
-- Output: `assets/pdfs/circle3-paper.pdf`
-- Intermediate markdown (for debugging): `/tmp/plop.paper.config.debug-intermediate.md` (derived from the config filename)
-
-## Paper Workflows
-
-See [Quality Stance](../.github/QUALITY.md#capabilities-in-operation) for the complete capability inventory.
-
-- **[Paper: Build Integrity](../.github/workflows/paper-build-integrity.yml)** — Runs on every pull request to `main` and in Quality Pulse; verifies a fresh, nonempty, readable author-edition PDF and provides a downloadable preview.
-- **[Paper: Preview](../.github/workflows/paper-preview.yml)** — Runs the same build on demand.
-- **[Release Publish](../.github/workflows/release-publish.yml)** — Publishes a versioned milestone and its reviewed paper. Follow the [release conventions](../.github/CONVENTIONS.md#changelog-and-releases).
-
-Each release includes [`circle3-paper.pdf`](https://github.com/basil-one/circle/releases/latest/download/circle3-paper.pdf) for the website and `circle3-paper-vX.Y.Z.pdf` for citation and archival links. The PDFs must be readable and byte-identical. Release notes include the version entry from `CHANGELOG.md` and shared paper and licensing information.
-
-### PDFs and interrupted drafts
-
-Release Publish builds and validates the paper in a detached checkout of the approved revision for a new release or a draft with neither required PDF. If one verified draft PDF survives, the workflow uploads those same bytes under the missing name. If both are present, it verifies them and can finish the draft without rebuilding. Each PDF must match its asset metadata and the other download before publication.
-
-Use Paper Publication Integrity to verify published downloads. Missing or conflicting assets on a published release require a human repair decision.
+Rerun Release Publish with the same version to resume an interrupted draft.
+When a verified asset survives, the workflow uses those exact bytes to restore
+the pair. Otherwise it rebuilds from the approved revision. A conflicting draft
+or published defect requires human review.
+[Paper Publication Integrity](../.github/workflows/paper-publication-integrity.yml)
+and Quality Pulse verify the public Author release identity, downloads and parity.
 
 ## Inputs
 
-- `scripts/plop.paper.config.yaml` — build config (strict)
-- `scripts/template.tex` — LaTeX template
-- `scripts/paper/` — content, link, rendering, and publication integrity validators
-- `tests/paper/` — paper build, release helper, and validator tests
-- `scripts/content/*.md` — longform markdown blocks referenced by the config
-- `_moves/*.md`, `_lenses/*.md` — pattern sources (web + PDF share these)
+[The paper configuration](plop.paper.config.yaml) points to shared Markdown
+in `scripts/content/`, `_moves/` and `_lenses/`. Its title and subtitle
+appear separately on the illustrated cover and together in the document title.
+The title alone is the ACM running title. `framing` describes the Author
+presentation and `proceedings` supplies Academic publication metadata.
+The Author TOC flags control printed entries and preserve section destinations.
+The YAML subset reader handles both this configuration and Markdown front matter.
 
-## Config shape (top-level)
+The edition determines its engine and filename. The low-level
+`scripts/build-pdf.py CONFIG` command accepts `--edition` and an optional
+`--output-directory`. Use the build script above for verified outputs.
 
-- `output`: `filename`, `directory`
-- `metadata`: `title`, `author`, `date`, `url`, `email`, `keywords`
-- `framing`: cover/abstract/TOC labels + cover images + `abstract_file` and optional `copyright_notice`
-- `body`: `introduction_file` + `back_matter_file` (+ labels/anchors/include flags)
-- `sections`: ordered pattern sections with `intro_image` and `patterns[]` entries
-- `conclusion`: final page (image + main text file + CTA)
-- `citations` (optional): PDF-only in-text citation markers appended after a matched link `url` or literal `text` in pattern/lens bodies (see below)
+### Scholarly sources and PDF structure
 
-Inline markdown in YAML is not supported; use `*_file` keys.
+The shared pattern and lens Markdown puts citation keys at their points of use, for
+example `<!-- [@manns-rising-2005] -->`. The web build treats these as HTML comments.
+The paper generator reveals the keys and emits native Natbib citation commands. Raw
+inline LaTeX keeps keys out of bookmarks for citations that appear in headings.
+[One BibTeX file](content/circle3-references.bib) holds the records. Both editions run
+BibTeX through Latexmk with the pinned ACM reference style for numeric labels and
+active bibliography links. Back-matter headings come from the shared Markdown.
+The templates use Natbib's public bibliography-heading hook to keep a single
+References heading and preserve its distinct navigation target.
+Right arrows use the existing edition-specific glyphs as text, including ACM's
+classification separator, so they retain their Unicode value without math tags.
 
-### In-text citation markers (`citations`)
+### Template compatibility
 
-`_moves/*.md` and `_lenses/*.md` are shared between the website and the PDF, so
-they should stay free of paper-specific citation formatting. To satisfy academic
-citation requirements in the PDF only, add rules under top-level `citations` in
-`plop.paper.config.yaml`:
+The Academic build generates `acmart` from the
+[vendored and checksum-verified ACM 2.22 sources](paper/third_party/acmart/README.md).
+The organizer's [Hillside DOI patch](https://drive.google.com/file/d/1ls79MMzcZ3EULI17f96lzDiTT3WzuPjS/view?usp=sharing)
+is fetched separately with a pinned SHA-256. TODO: confirm redistribution
+permission for the Hillside patch before vendoring. The class keeps the native
+ACM publisher citation and uses the existing header adjustment to select the
+ACM proceedings furniture in `acmlarge` and suppress the journal footer.
+[Modern single-column PLoP-family precedent](https://www.plopcon.org/pastplops/2022/index.php?nav=sl-ploppaperscfp)
 
-```yaml
-citations:
-  - url: https://fearlesschangepatterns.com   # matches a markdown link target
-    annotation: "[3]"                          # appended right after the match; must match the numbered References entry
-  - text: "**affect labeling**"                # or match literal text instead
-    annotation: "[2]"
-    first_only: true                           # only annotate the first occurrence
-```
-
-Each rule matches either `url` (a link target, trailing slash-insensitive) or
-`text` (literal, matched as-is — include markdown emphasis like `**...**` if
-needed), and appends `annotation` immediately after the match. `first_only`
-(default `false`) limits annotation to the first match only. Annotations use
-ACM-style bracketed numeric citations (e.g. `[3]`) matching the numbered
-References list. Keep this list in sync with `content/plop.paper.back-matter.md`,
-including citation numbers if the reference order changes.
+The isolated [Academic tagging adapter](paper/academic-tagging.tex) connects
+ACM's custom front matter to LaTeX tagging: it exposes Title and Abstract,
+uses the tagged footnote writer, marks decorative rules as artifacts and
+puts proceedings rights after the citation in reading order. It preserves the
+upright third-level heading numerals using the native heading instance.
+The [Author template](template.tex) marks the illustrated cover and rights
+layout with semantic roles and uses LaTeX contents-line tagging for the
+custom short TOC. The Author title, abstract and appendix headings are tagged
+where the cover design places them. The dated LaTeX snapshot pins the tagging
+interfaces used by both adapters.

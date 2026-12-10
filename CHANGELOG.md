@@ -8,6 +8,10 @@ For licensing, see `LICENSE.md`.
 
 ## [Unreleased]
 
+### Added
+
+- Produce tagged Circle3 PDFs from a shared manuscript and bibliography. The illustrated Author PDF remains the public download. Generate the Academic submission PDF through Paper Preview.
+
 ## [0.3.4] - 2026-11-29
 
 ### Changed

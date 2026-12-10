@@ -28,9 +28,9 @@ jobs:
       - name: Record checked-out revision
         id: revision
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-      - name: Build fresh author-edition PDF
+      - name: Build fresh Author and Academic PDFs
         id: build
-        run: bash scripts/build-paper-pdf.sh
+        run: bash scripts/build-paper-pdf.sh --edition both
       - name: Test real rendering fixtures
         id: fixtures
         run: |
@@ -39,25 +39,16 @@ jobs:
           python3 -m unittest discover -s tests/paper -p 'test_rendering.py' -v
       - name: Check rendered paper pages
         id: rendering
-        run: |
-          set +e
-          python3 -m scripts.paper.check_rendering assets/pdfs/circle3-paper.pdf --report "$RUNNER_TEMP/paper-rendering-report.json" > "$RUNNER_TEMP/paper-rendering.log" 2>&1
-          result=$?
-          set -e
-          cat "$RUNNER_TEMP/paper-rendering.log"
-          case "$result" in
-            0) echo "status=success" >> "$GITHUB_OUTPUT" ;;
-            1) echo "status=failure" >> "$GITHUB_OUTPUT" ;;
-            *) echo "status=incomplete" >> "$GITHUB_OUTPUT" ;;
-          esac
-          exit "$result"
+        run: python3 -m scripts.paper.check_editions rendering "$RUNNER_TEMP"
       - name: Upload rendering report
         id: report
         if: ${{ always() && steps.rendering.outcome != 'skipped' }}
         uses: actions/upload-artifact@v7
         with:
           name: paper-rendering-report
-          path: ${{ runner.temp }}/paper-rendering-report.json
+          path: |
+            ${{ runner.temp }}/paper-rendering-report.json
+            ${{ runner.temp }}/paper-rendering-*.json
           if-no-files-found: error
           retention-days: 30
       - name: Summarize rendering verification
@@ -101,14 +92,6 @@ jobs:
               echo "- Rendering report upload: **passed**."
             else
               echo "- Rendering report upload: **unavailable** (${REPORT_OUTCOME:-unknown}); inspect the upload step."
-            fi
-            if [ -f "$RUNNER_TEMP/paper-rendering.log" ]; then
-              echo '```'
-              head -n 8 "$RUNNER_TEMP/paper-rendering.log"
-              if [ "$(wc -l < "$RUNNER_TEMP/paper-rendering.log")" -gt 8 ]; then
-                grep '^[-] Rendering inspection incomplete:' "$RUNNER_TEMP/paper-rendering.log" | tail -n 1 || true
-              fi
-              echo '```'
             fi
             if [ -n "$REPORT_URL" ]; then
               echo "[Download rendering findings]($REPORT_URL)"

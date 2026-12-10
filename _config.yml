@@ -27,6 +27,7 @@ collections:
 
 exclude:
   - scripts
+  - assets/pdfs
   - vendor
   - .bundle
   - .sass-cache

@@ -1,13 +1,17 @@
+\DocumentMetadata{lang=$language$,pdfversion=2.0,pdfstandard=ua-2,tagging=on,
+  tagging-setup={math/setup=mathml-SE}}
 \documentclass[11pt]{article}
-\usepackage[utf8]{inputenc}
 \usepackage{xcolor}
 \usepackage{graphicx}
+\usepackage[numbers,square]{natbib}
 \usepackage{hyperref}
+% The Author template supplies its own linked bibliography heading.
+\renewcommand{\bibsection}{}
 \usepackage[margin=0.75in]{geometry}
 \usepackage{fancyhdr}
 \usepackage{setspace}
 \usepackage{enumitem}
-\usepackage{titlesec}
+\usepackage{needspace}
 \usepackage{parskip}
 \usepackage{tikz}
 \usepackage{xparse}
@@ -38,25 +42,64 @@
 
 % Font setup
 \usepackage{fontspec}
-\setmainfont{Noto Sans}
-\newfontfamily\headingfont{Noto Serif}
+\setmainfont{NotoSans-Regular.ttf}[BoldFont=NotoSans-Bold.ttf,ItalicFont=NotoSans-Italic.ttf,BoldItalicFont=NotoSans-BoldItalic.ttf]
+\newfontfamily\headingfont{NotoSerif-Regular.ttf}[BoldFont=NotoSerif-Bold.ttf,ItalicFont=NotoSerif-Italic.ttf,BoldItalicFont=NotoSerif-BoldItalic.ttf]
+\newfontfamily\circlebulletfont{DejaVuSans.ttf}
+% Keep the existing Computer Modern arrow glyph in the text flow.
+\DeclareRobustCommand{\textrightarrow}{{\usefont{OMS}{cmsy}{m}{n}\symbol{33}}}
 \definecolor{headingcolor}{HTML}{1F3F3F}
-\definecolor{rulecolor}{HTML}{E6E1D7}
 \setcounter{secnumdepth}{0}
 
 % Heading styling and list treatment
-\titleformat{\section}[block]{\headingfont\LARGE\bfseries\color{headingcolor}}{}{0pt}{}
-\titleformat{\subsection}[block]{\headingfont\Large\bfseries\color{headingcolor}}{}{0pt}{}[\kern-1.5em\color{rulecolor}\rule{0.42in}{0.5pt}]
-\titleformat{\subsubsection}[block]{\headingfont\large\bfseries\itshape\color{headingcolor}}{}{0pt}{}
-\titlespacing*{\section}{0pt}{22pt}{10pt}
-\titlespacing*{\subsection}{0pt}{16pt}{8pt}
-\titlespacing*{\subsubsection}{0pt}{12pt}{4pt}
+\EditInstance{heading}{section}{before-vspace=18pt,after-vspace=8pt,
+  heading-decls=\headingfont\LARGE\bfseries\color{headingcolor}}
+\EditInstance{heading}{subsection}{before-vspace=12pt,after-vspace=6pt,
+  heading-decls=\headingfont\Large\bfseries\color{headingcolor}}
+\EditInstance{heading}{subsubsection}{before-vspace=7pt,after-vspace=4pt,
+  heading-decls=\headingfont\large\bfseries\itshape\color{headingcolor}}
+
+% Use the kernel's tagged TOC machinery with the curated Author contents.
+\makeatletter
+\newenvironment{CircleTOC}{%
+  \begin{center}\large\begin{minipage}{0.52\textwidth}
+    \edef\CircleSavedTOCDepth{\number\value{tocdepth}}
+    \setcounter{tocdepth}{2}
+    \def\@dotsep{10000}
+    \renewcommand*\l@section{\@dottedtocline{1}{0pt}{0pt}}
+    \renewcommand*\l@subsection{\@dottedtocline{2}{1em}{0pt}}
+    \UseTaggingSocket{toc/starttoc/before}{toc}%
+}{%
+    \UseTaggingSocket{toc/starttoc/after}{toc}%
+    \setcounter{tocdepth}{\CircleSavedTOCDepth}
+  \end{minipage}\end{center}%
+}
+\makeatother
+
+\NewDocumentCommand{\CircleDisplayTag}{o m m}{%
+  \begingroup\tagpdfparaOff\tagstructbegin{tag=#2}%
+    \IfValueT{#1}{\MakeLinkTarget*{#1}\label{#1}}%
+    \tagmcbegin{}\leavevmode#3\par\tagmcend\tagstructend
+  \endgroup}
+% Reserve room for each display heading, its spacing, and the opening lines.
+\AddToHook{cmd/section/before}{\Needspace{6\baselineskip}}
+\AddToHook{cmd/subsection/before}{\Needspace{7.5\baselineskip}}
+\AddToHook{cmd/subsubsection/before}{\Needspace{4\baselineskip}}
 \setlist[itemize]{topsep=0em, itemsep=0.05em, parsep=0pt, partopsep=0pt, leftmargin=20pt}
-\setlist[itemize,2]{topsep=0em, itemsep=0.04em, parsep=0pt, partopsep=0pt, leftmargin=24pt, label=\(\circ\)}
+\setlist[itemize,2]{topsep=0em, itemsep=0.04em, parsep=0pt, partopsep=0pt, leftmargin=24pt, label={\circlebulletfont ○}}
 \setlist[enumerate]{topsep=0em, itemsep=0.05em, parsep=0pt, partopsep=0pt, leftmargin=20pt}
 
 % Hyperlink colors - ensure all links are blue
 \hypersetup{
+  pdftitle={$title$},
+  pdfauthor={$author$},
+  pdfkeywords={$pdf_keywords$},
+  pdflang={$language$},
+  pdfdisplaydoctitle=true,
+$if(copyright_notice)$
+  pdfcopyright={© $copyright_notice_year$ $copyright_notice_holder$. Original content licensed under $copyright_notice_license_name$.$if(copyright_notice_additional_text)$ $copyright_notice_additional_text$$endif$},
+  pdflicenseurl={$copyright_notice_license_url$},
+$endif$
+  linktoc=all,
   colorlinks=true,
   linkcolor=blue,
   urlcolor=blue,
@@ -74,6 +117,8 @@
 % Paragraph spacing - visible separation between paragraphs
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{0.87em}
+\clubpenalty=10000
+\widowpenalty=10000
 
 % Page setup
 \pagestyle{fancy}
@@ -91,12 +136,12 @@
 
 \begin{center}
 
-{\Huge \textbf{$framing_title$}}
+\CircleDisplayTag{Title}{{\Huge \textbf{$framing_title$}}}
 
 \vspace{0.3in}
 
 % First image - larger and centered
-\CircleThreeImage{4.6in}{$framing_image_1$}
+\CircleThreeImage[alt={$framing_alt_1$}]{4.6in}{$framing_image_1$}
 
 \vspace{0.20in}
 
@@ -105,7 +150,7 @@
 \vspace{0.20in}
 
 % Second image - larger and centered
-\CircleThreeImage{4.6in}{$framing_image_2$}
+\CircleThreeImage[alt={$framing_alt_2$}]{4.6in}{$framing_image_2$}
 
 $if(author)$
 \vspace{0.22in}
@@ -129,11 +174,10 @@ $endif$
 % PAGE 2: Abstract
 % ============================================================================
 \thispagestyle{empty}
-\hypertarget{$framing_abstract_anchor$}{}\phantomsection\label{$framing_abstract_anchor$}
 \vspace*{0.15in}
 
 \begin{center}
-{\Large \headingfont\bfseries\color{headingcolor} $framing_abstract_label$}
+\CircleDisplayTag[$framing_abstract_anchor$]{H1}{{\Large \headingfont\bfseries\color{headingcolor} $framing_abstract_label$}}
 \end{center}
 
 \vspace{0.2in}
@@ -150,7 +194,7 @@ $if(keywords_lines)$
 \vspace{0.25in}
 
 \begin{center}
-{\Large \headingfont\bfseries\color{headingcolor} Keywords}
+\CircleDisplayTag{H1}{{\Large \headingfont\bfseries\color{headingcolor} Keywords}}
 \end{center}
 
 \vspace{0.1in}
@@ -158,6 +202,7 @@ $if(keywords_lines)$
 \begin{center}
 \normalsize
 \renewcommand{\arraystretch}{1.15}
+\tagpdfsetup{table/tagging=div}
 \begin{tabular}{l}
 $keywords_lines$
 \end{tabular}
@@ -188,7 +233,7 @@ $if(short_toc)$
 \vspace*{0.15in}
 
 \begin{center}
-{\Large \headingfont\bfseries\color{headingcolor} $framing_toc_label$}
+\CircleDisplayTag{H1}{{\Large \headingfont\bfseries\color{headingcolor} $framing_toc_label$}}
 \end{center}
 
 \vspace{0.2in}

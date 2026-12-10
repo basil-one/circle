@@ -14,6 +14,10 @@ Circle, including the Circle3™ work, contains website software, original writi
 
 Original site code, templates, styles, scripts, and build tooling are licensed under the [MIT License](https://opensource.org/license/mit). [View license source]({{ site.repository_url }}/blob/main/LICENSES/MIT.txt). This grant does not cover creative content or third-party materials.
 
+The Academic paper build vendors ACM's acmart 2.22 source files, copyright 2016–2026
+Association for Computing Machinery. They are governed by the LaTeX Project Public
+License 1.3 or later. [License text](https://www.latex-project.org/lppl/lppl-1-3c/) · [Upstream package](https://ctan.org/pkg/acmart)
+
 ## Published practice materials
 
 The original Circle3 moves, lenses, method descriptions, and practice resources published on this site are licensed under [Creative Commons Attribution-ShareAlike 4.0 International](https://creativecommons.org/licenses/by-sa/4.0/) (CC BY-SA 4.0). [View license source]({{ site.repository_url }}/blob/main/LICENSES/CC-BY-SA-4.0.md).

@@ -1,0 +1,41 @@
+% Compatibility hooks for the pinned acmart and LaTeX tagging versions.
+\makeatletter
+% Refresh the pre-tagging footnote implementation stored by acmart.
+\AddToHook{begindocument/end}{\let\@footnotetext@nolink\@footnotetext}
+\makeatother
+
+% The two drawn separators are layout artifacts. Their text stays tagged.
+\AddToHook{cmd/footnoterule/before}{\tagmcbegin{artifact=layout}}
+\AddToHook{cmd/footnoterule/after}{\tagmcend}
+\AddToHook{cmd/copyrightpermissionfootnoterule/before}{\tagmcbegin{artifact=layout}}
+\AddToHook{cmd/copyrightpermissionfootnoterule/after}{\tagmcend}
+
+% Use upright numerals to avoid a validator incompatibility in LinBiolinumTI.
+\AddToHook{cmd/ParseLaTeXeHeading/before}{%
+  \IfInstanceExistsT{heading}{subsubsection-@startsection}{%
+    \EditInstance{heading}{subsubsection-@startsection}{number-decls=\upshape}}}
+
+% The title box already contains tagged paragraphs.
+\AddToHook{cmd/@printtopmatter/before}{\tagpdfparaOff}
+\AddToHook{cmd/@printtopmatter/after}{\tagpdfparaOn}
+
+\makeatletter
+\newcommand\CircleTypesetTitle[1]{%
+  \begingroup\tagpdfparaOff
+    \tagstructbegin{tag=Title}\tagmcbegin{}\noindent#1\par
+    \tagmcend\tagstructend
+  \endgroup}
+% Tag the actual title text without replacing the native title box.
+\patchcmd{\@mktitle@i}{\@titlefont\noindent\@title\@translatedtitle}
+  {\@titlefont\CircleTypesetTitle{\@title\@translatedtitle}}
+  {}{\PackageError{circle-academic}{Cannot locate native ACM title text}{}}
+\makeatother
+\AddToHook{cmd/@mkabstract/before}{\tagstructbegin{tag=Sect,title={Abstract}}}
+\AddToHook{cmd/@mkabstract/after}{\tagstructend}
+
+% Keep the printed footnote in place and read it after the citation.
+\NewCommandCopy{\CircleCopyrightText}{\footnotetextcopyrightpermission}
+\RenewDocumentCommand{\footnotetextcopyrightpermission}{+m}{%
+  \tagstructbegin{tag=Aside,title={Proceedings rights},stash,label=circle-proceedings-rights}%
+  \CircleCopyrightText{#1}%
+  \tagstructend}

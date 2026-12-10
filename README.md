@@ -44,7 +44,7 @@ We develop original work while recognizing that knowledge emerges through practi
 
 Apply these principles proportionately when creating, adapting, reviewing, and publishing content. Honor the licensing boundaries of each site, distinguish original work from third-party materials, and avoid claiming rights we do not hold.
 
-This project uses AI-assisted drafting, editing, and illustration. The author reviews and finalizes the published work. The paper includes its own AI disclosure.
+This project uses AI-assisted drafting, editing, and illustration. The author reviews and finalizes the published work.
 
 ## License
 
