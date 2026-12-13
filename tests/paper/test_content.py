@@ -268,6 +268,12 @@ class ActualPaperTests(unittest.TestCase):
         self.assertEqual(text.count("Explore in the appendix"), 3)
         self.assertIn("work on labeling and deliberate silence", text)
 
+    def test_actual_pdf_localizes_the_failure_mode_separator_to_academic(self):
+        text = " ".join(self.text.split())
+        gap = " — " if self.options["shared_pages"] else " "
+        for heading in ("No One Shows Up", "Lack of Visibility"):
+            self.assertIn(f"{heading}{gap}Description:", text)
+
     def test_author_paragraph_and_rating_prompt_keep_their_opening_groups(self):
         if self.options["shared_pages"]:
             self.skipTest("Author edition pagination")

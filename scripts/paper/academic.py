@@ -63,6 +63,9 @@ def section_markdown(section):
         body = anchored_heading(pattern["body"], pattern["anchor"], 1)
         if section["is_appendix"]:
             body = lens_markdown(body)
+        else:
+            # Separate the prose label from its native run-in heading without changing the title.
+            body = re.sub(r"(?m)^(#### [^\n]+\n\n)(?=\*Description\*:)", r"\1— ", body)
         parts.append(body)
     if section["is_appendix"]:
         parts.insert(0, r"\appendix")

@@ -15,5 +15,5 @@ export PATH="$paper_tools/pandoc-3.1.11.1/bin:$paper_tools/texlive/bin/x86_64-li
 if [[ -n "${GITHUB_PATH:-}" ]]; then
   printf "%s\n" "$paper_tools/pandoc-3.1.11.1/bin" >> "$GITHUB_PATH"
 fi
-export TTFONTS="$paper_tools/fonts/usr/share/fonts/truetype/noto:$paper_tools/fonts/usr/share/fonts/truetype/dejavu:"
+export TTFONTS="$paper_tools/fonts/usr/share/fonts/truetype/noto:"
 exec "$paper_tools/python/bin/python" -m scripts.paper.build "$@"

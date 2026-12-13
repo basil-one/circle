@@ -22,8 +22,7 @@ installed() {
     "$destination/python/bin/python" -c 'import pypdf; print("pypdf==" + pypdf.__version__)' |
       grep -Fxq "$(sed -n '1s/ .*//p' "$requirements")" &&
     test -r "$destination/fonts/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf" &&
-    test -r "$destination/fonts/usr/share/fonts/truetype/noto/NotoSerif-Regular.ttf" &&
-    test -r "$destination/fonts/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+    test -r "$destination/fonts/usr/share/fonts/truetype/noto/NotoSerif-Regular.ttf"
 }
 
 for tool in pdfinfo pdffonts pdftotext pdftoppm java gpg; do
@@ -105,9 +104,7 @@ test -f "$CIRCLE_TEX_INDEX.used"
 download https://github.com/jgm/pandoc/releases/download/3.1.11.1/pandoc-3.1.11.1-linux-amd64.tar.gz 07635f6953201ee261bf90e821b8fe36c045e5a6fbae2ae6b1c2127715432942 pandoc.tar.gz
 tar -xzf pandoc.tar.gz -C "$destination"
 download https://deb.debian.org/debian/pool/main/f/fonts-noto/fonts-noto-core_20201225-2_all.deb 97978d09b68445fcf85342b106cd2e812d7813e3d5626f9884a5f344c3a55973 noto.deb
-download https://deb.debian.org/debian/pool/main/f/fonts-dejavu/fonts-dejavu-core_2.37-8_all.deb 86635b3d25b3655fc11cb3ecc3af59f0bf19643b02b94f2de48bd10253cdba12 dejavu.deb
 dpkg-deb -x noto.deb "$destination/fonts"
-dpkg-deb -x dejavu.deb "$destination/fonts"
 
 download https://software.verapdf.org/releases/1.30/verapdf-greenfield-1.30.4-installer.zip 04415ef3f149526a3048b9889723e81320ddf013bd891bcc7f0f297f3eadcc23 verapdf.zip
 unzip -q verapdf.zip
