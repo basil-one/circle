@@ -120,8 +120,7 @@ classification separator, so they retain their Unicode value without math tags.
 The Academic build generates `acmart` from the
 [vendored and checksum-verified ACM 2.22 sources](paper/third_party/acmart/README.md).
 The organizer's [Hillside DOI patch](https://drive.google.com/file/d/1ls79MMzcZ3EULI17f96lzDiTT3WzuPjS/view?usp=sharing)
-is fetched separately with a pinned SHA-256. TODO: confirm redistribution
-permission for the Hillside patch before vendoring. The class keeps the native
+is fetched separately with a pinned SHA-256 rather than vendored. The class keeps the native
 ACM publisher citation and uses the existing header adjustment to select the
 ACM proceedings furniture in `acmlarge` and suppress the journal footer.
 [Modern single-column PLoP-family precedent](https://www.plopcon.org/pastplops/2022/index.php?nav=sl-ploppaperscfp)
