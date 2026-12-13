@@ -10,10 +10,13 @@
 \AddToHook{cmd/copyrightpermissionfootnoterule/before}{\tagmcbegin{artifact=layout}}
 \AddToHook{cmd/copyrightpermissionfootnoterule/after}{\tagmcend}
 
-% Use upright numerals to avoid a validator incompatibility in LinBiolinumTI.
+% Widen the native run-in gap without changing the heading text or hierarchy.
+% Keep third-level numerals upright for compatibility with the font validator.
 \AddToHook{cmd/ParseLaTeXeHeading/before}{%
   \IfInstanceExistsT{heading}{subsubsection-@startsection}{%
-    \EditInstance{heading}{subsubsection-@startsection}{number-decls=\upshape}}}
+    \EditInstance{heading}{subsubsection-@startsection}{number-decls=\upshape,after-hspace=0.9em}}%
+  \IfInstanceExistsT{heading}{paragraph-@startsection}{%
+    \EditInstance{heading}{paragraph-@startsection}{after-hspace=0.9em}}}
 
 % The title box already contains tagged paragraphs.
 \AddToHook{cmd/@printtopmatter/before}{\tagpdfparaOff}

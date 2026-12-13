@@ -263,6 +263,11 @@ class ActualPaperTests(unittest.TestCase):
         appendix = "A Leadership Lenses" if self.options["shared_pages"] else "APPENDIX"
         self.assertEqual(ordered, ["Conclusion", "Acknowledgements", "References", appendix])
 
+    def test_actual_pdf_uses_the_approved_acknowledgement_and_appendix_labels(self):
+        text = " ".join(self.text.split())
+        self.assertEqual(text.count("Explore in the appendix"), 3)
+        self.assertIn("work on labeling and deliberate silence", text)
+
     def test_author_paragraph_and_rating_prompt_keep_their_opening_groups(self):
         if self.options["shared_pages"]:
             self.skipTest("Author edition pagination")
@@ -280,7 +285,8 @@ class ActualPaperTests(unittest.TestCase):
             "Take a moment to notice: what feels consistent where their energy shifts "
             "and how those patterns may be shaping the experience between you"
         )
-        for group in (context, fear, reflection):
+        paradigm = "Generative The primary orientation is possibility."
+        for group in (context, fear, reflection, paradigm):
             with self.subTest(group=group):
                 self.assertTrue(any(content.compact(group) in page for page in pages))
 

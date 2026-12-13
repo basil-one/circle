@@ -4,7 +4,7 @@
 - **Special thanks:** To Mary Lynn Manns for the introduction to the PLoP community, encouragement to submit this paper, and generous guidance and support before, during, and after the workshop.
 - **Practice influences:**
   - Earlier work on the [Circle Communities](https://github.com/InnerSourceCommons/InnerSourcePatterns/blob/main/patterns/1-initial/circle-communities.md) pattern (InnerSource Commons, Initial stage), coauthored with Addie Girouard, Bill Westfall, Jim Manzzullo, Jeremy McMillan, and AnuOlu Balogun, informed Circle3's use of recurring dialogue across organizational boundaries.
-  - Chris Voss and the Black Swan Group's work on labeling and dynamic silence, as presented in [Negotiation 9®](https://www.blackswanltd.com/newsletter/what-is-the-black-swan-groups-negotiation-9-n9), influenced the author's approach to navigating tension and creating space for understanding.
+  - Chris Voss and the Black Swan Group's work on labeling and deliberate silence, as presented in [Negotiation 9®](https://www.blackswanltd.com/newsletter/what-is-the-black-swan-groups-negotiation-9-n9), influenced the author's approach to navigating tension and creating space for understanding.
     - Chris Voss and Tahl Raz. 2016. *Never Split the Difference: Negotiating As If Your Life Depended On It*. HarperBusiness, New York, NY.
   - Ginny Whitelaw and the Zen Leadership community influenced the Energy Awareness Reflection and the author's approach to integrative facilitation.
     - <https://zenleader.global>

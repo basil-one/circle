@@ -593,6 +593,8 @@ class CirclePDFBuilder:
             if not anchor:
                 return match.group(0)
 
+            if label == "Explore" and normalized.startswith("/lenses/"):
+                label = "Explore in the appendix"
             return f"[{label}](#{anchor})"
 
         return link_pattern.sub(replace_link, content)
@@ -977,7 +979,12 @@ class CirclePDFBuilder:
 
     @staticmethod
     def _keep_author_lens_prompts(body: str) -> str:
-        """Reserve room for rating prompts and short reflection lists."""
+        """Reserve room for lens labels, rating prompts and short reflection lists."""
+        body = re.sub(
+            r"(?m)^\*\*[^*\n]+\*\*(?=\n\n\S)",
+            lambda label: "\\Needspace{4\\baselineskip}\n\n" + label[0],
+            body,
+        )
         rating = re.compile(r"(?m)^[-+*] .+ \(\d+[–-]\d+\)$")
         blocks = re.split(r"(?m)(?=^#{1,3} )", body)
         for index, block in enumerate(blocks):
@@ -1012,6 +1019,8 @@ class CirclePDFBuilder:
             body = str(pattern.get("body") or "")
             if appendix:
                 body = self._keep_author_lens_prompts(body)
+            else:
+                body = body.replace("\n\n*Mitigation*:", "\n\n\\nopagebreak[4]\n\n*Mitigation*:")
             chunks.append(self._rewrite_pdf_internal_links(body, permalink_to_anchor))
             page_break_needed = True
         return page_break_needed

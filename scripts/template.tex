@@ -44,7 +44,6 @@
 \usepackage{fontspec}
 \setmainfont{NotoSans-Regular.ttf}[BoldFont=NotoSans-Bold.ttf,ItalicFont=NotoSans-Italic.ttf,BoldItalicFont=NotoSans-BoldItalic.ttf]
 \newfontfamily\headingfont{NotoSerif-Regular.ttf}[BoldFont=NotoSerif-Bold.ttf,ItalicFont=NotoSerif-Italic.ttf,BoldItalicFont=NotoSerif-BoldItalic.ttf]
-\newfontfamily\circlebulletfont{DejaVuSans.ttf}
 % Keep the existing Computer Modern arrow glyph in the text flow.
 \DeclareRobustCommand{\textrightarrow}{{\usefont{OMS}{cmsy}{m}{n}\symbol{33}}}
 \definecolor{headingcolor}{HTML}{1F3F3F}
@@ -84,8 +83,9 @@
 \AddToHook{cmd/section/before}{\Needspace{6\baselineskip}}
 \AddToHook{cmd/subsection/before}{\Needspace{7.5\baselineskip}}
 \AddToHook{cmd/subsubsection/before}{\Needspace{4\baselineskip}}
-\setlist[itemize]{topsep=0em, itemsep=0.05em, parsep=0pt, partopsep=0pt, leftmargin=20pt}
-\setlist[itemize,2]{topsep=0em, itemsep=0.04em, parsep=0pt, partopsep=0pt, leftmargin=24pt, label={\circlebulletfont ○}}
+\setlist[itemize]{topsep=0em, itemsep=0.05em, parsep=0pt, partopsep=0pt, leftmargin=20pt,
+  label={\normalfont\textbullet}}
+\setlist[itemize,2]{topsep=0em, itemsep=0.04em, parsep=0pt, partopsep=0pt, leftmargin=24pt}
 \setlist[enumerate]{topsep=0em, itemsep=0.05em, parsep=0pt, partopsep=0pt, leftmargin=20pt}
 
 % Hyperlink colors - ensure all links are blue
