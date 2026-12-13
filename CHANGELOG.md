@@ -10,7 +10,18 @@ For licensing, see `LICENSE.md`.
 
 ### Added
 
-- Produce tagged Circle3 PDFs from a shared manuscript and bibliography. The illustrated Author PDF remains the public download. Generate the Academic submission PDF through Paper Preview.
+- Introduced an Academic Edition of the Circle3 paper using the modern ACM single-column template and PLoP proceedings metadata.
+- Added semantic PDF tagging, illustration descriptions, and automated PDF/UA-2 accessibility verification.
+
+### Changed
+
+- Unified both paper editions around a shared manuscript and bibliography, with linked citations and references.
+- Refined the illustrated Author Edition for readability, accessibility, and navigation.
+- Extended the existing paper quality practice to verify both editions while preserving the established public release process.
+
+### Notes
+
+- The illustrated Author Edition remains the public paper download. The Academic Edition is prepared through Paper Preview for separate proceedings submission.
 
 ## [0.3.4] - 2026-11-29
 
