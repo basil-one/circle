@@ -1,15 +1,26 @@
 import json
 import os
+import re
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from pypdf import PdfReader
+from pypdf import PdfReader, PdfWriter
+from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
 from scripts.paper import accessibility, build
 from scripts.paper.builder import CirclePDFBuilder
+
+
+def heading_role(node, structure):
+    role = node["/S"]
+    namespace = node.get("/NS")
+    if namespace is not None:
+        mapped = namespace.get_object().get("/RoleMapNS", {}).get(role)
+        return mapped[0] if mapped is not None else role
+    return structure.get("/RoleMap", {}).get(role, role)
 
 
 class PDFValidationTests(unittest.TestCase):
@@ -122,10 +133,42 @@ class PDFValidationTests(unittest.TestCase):
     def test_rebuild_invalidates_reports_for_replaced_pdfs(self):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory)
-            review = output / "evidence" / "paper-review-report.json"
-            review.parent.mkdir()
-            report = output / "paper-build-report.json"
-            for path in (review, report):
+            evidence = output / "evidence"
+            evidence.mkdir()
+            stale = [
+                output / "circle3-paper.pdf",
+                output / "paper-build-report.json",
+                *(
+                    evidence / name
+                    for name in (
+                        "author-provenance.json",
+                        "author-verapdf.json",
+                        "paper-review-report.json",
+                        "paper-content-report.json",
+                        "paper-link-report.json",
+                        "paper-rendering-report.json",
+                        "paper-content-author.json",
+                        "paper-links-author.json",
+                        "paper-links-author.md",
+                        "paper-rendering-author.json",
+                    )
+                ),
+            ]
+            current = [
+                output / "5-basil.pdf",
+                *(
+                    evidence / name
+                    for name in (
+                        "academic-provenance.json",
+                        "academic-verapdf.json",
+                        "paper-content-academic.json",
+                        "paper-links-academic.json",
+                        "paper-links-academic.md",
+                        "paper-rendering-academic.json",
+                    )
+                ),
+            ]
+            for path in stale + current:
                 path.write_text("from a previous build")
 
             with (
@@ -136,8 +179,10 @@ class PDFValidationTests(unittest.TestCase):
             ):
                 build.main()
 
-            self.assertFalse(review.exists())
-            self.assertFalse(report.exists())
+            for path in stale:
+                self.assertFalse(path.exists(), path.name)
+            for path in current:
+                self.assertEqual(path.read_text(), "from a previous build", path.name)
 
     def test_actual_pdfs_expose_required_structure_and_fonts(self):
         config = CirclePDFBuilder("scripts/plop.paper.config.yaml").config
@@ -179,37 +224,86 @@ class PDFValidationTests(unittest.TestCase):
                 )
                 accessibility.check_metadata(reader, config, "academic")
 
+    def test_journal_strings_fail_in_furniture_and_pass_in_manuscript_text(self):
+        page = PdfWriter().add_blank_page(612, 792)
+        page[NameObject("/Resources")] = DictionaryObject(
+            {
+                NameObject("/Font"): DictionaryObject(
+                    {
+                        NameObject("/F1"): DictionaryObject(
+                            {
+                                NameObject("/Subtype"): NameObject("/Type1"),
+                                NameObject("/BaseFont"): NameObject("/Helvetica"),
+                            }
+                        ),
+                    }
+                ),
+            }
+        )
+        for text in (
+            "ACM Trans., Vol. 32, No. 4, Article 13.",
+            "ACM Trans., Volume 19, Issue 2",
+            "Publication date: April 2027.",
+        ):
+            with self.subTest(text=text):
+                stream = DecodedStreamObject()
+                body = f"BT /F1 10 Tf 50 500 Td ({text}) Tj ET"
+                stream.set_data(
+                    f"/Artifact BMC BT /F1 10 Tf (2) Tj ET EMC /P <</MCID 0>> BDC {body} EMC".encode()
+                )
+                page[NameObject("/Contents")] = stream
+                self.assertIn(text, page.extract_text())
+                accessibility.check_proceedings_furniture(page, 2)
+                stream.set_data(f"/Artifact BMC {body} EMC".encode())
+                with self.assertRaisesRegex(ValueError, "page 2 contains ACM journal furniture"):
+                    accessibility.check_proceedings_furniture(page, 2)
+
     def test_manuscript_arrows_are_text_and_keep_their_directions(self):
         for edition in ("author", "academic"):
             with self.subTest(edition=edition):
                 pdf = os.environ.get(f"PAPER_{edition.upper()}_PDF_PATH")
                 if not pdf:
                     self.skipTest("requires same-cycle generated PDFs")
-                root = PdfReader(pdf).root_object["/StructTreeRoot"]
-                roles = {node["/S"] for node in accessibility.structure_nodes(root["/K"])}
-                # The current manuscript has no equations. Its former Formula tags were arrows.
-                self.assertNotIn("/Formula", roles)
-                text = subprocess.check_output(["pdftotext", "-enc", "UTF-8", pdf, "-"], text=True)
-                text = " ".join(text.split())
-                for passage in (
+                # The structure view prints each text run separately from child Formula nodes.
+                text = subprocess.check_output(
+                    ["pdfinfo", "-enc", "UTF-8", "-struct-text", pdf],
+                    encoding="utf-8",
+                    errors="replace",
+                    stderr=subprocess.DEVNULL,
+                    timeout=60,
+                )
+                runs = [
+                    re.sub(r"\s*→\s*", " → ", line)
+                    for line in text.splitlines()
+                    if line.lstrip().startswith('"')
+                ]
+                passages = [
                     "sense → categorize → respond",
                     "sense → analyze → respond",
                     "probe → sense → respond",
                     "act → sense → respond",
                     "Survival → Neutrality",
                     "Neutrality → Generative",
-                ):
-                    self.assertIn(passage, text)
+                ]
+                if edition == "academic":
+                    ccs = CirclePDFBuilder("scripts/plop.paper.config.yaml").config["proceedings"]
+                    passages.append(f"{ccs['ccs_domain']} → {ccs['ccs_topic']}")
+                for passage in passages:
+                    self.assertTrue(any(passage in line for line in runs), passage)
 
     def test_author_introduction_headings_are_one_level_below_the_introduction(self):
         pdf = os.environ.get("PAPER_AUTHOR_PDF_PATH")
         if not pdf:
             self.skipTest("requires the same-cycle Author PDF")
         root = PdfReader(pdf).root_object["/StructTreeRoot"]
-        titles = set()
-        for node in accessibility.structure_nodes(root["/K"]):
-            if node["/S"] == "/subsection-heading":
-                titles.add(node.get("/T"))
-        self.assertTrue(
-            {"Audience and boundaries", "How to read and use the Moves", "Pattern format"} <= titles
+        nodes = list(accessibility.structure_nodes(root["/K"]))
+        (intro,) = (
+            node
+            for node in nodes
+            if node.get("/T") == "Introduction" and heading_role(node, root) == "/H1"
         )
+        for title in ("Audience and boundaries", "How to read and use the Moves", "Pattern format"):
+            with self.subTest(title=title):
+                (heading,) = (node for node in nodes if node.get("/T") == title)
+                self.assertEqual(heading_role(heading, root), "/H2")
+                self.assertEqual(heading["/P"].raw_get("/P"), intro.raw_get("/P"))

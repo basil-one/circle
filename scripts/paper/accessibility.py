@@ -1,14 +1,16 @@
 """Verify the PDF/UA-2 report and edition-specific PDF structure."""
 
 import json
+import re
 import subprocess
 import unicodedata
 from collections import Counter
+from copy import copy
 from pathlib import Path
 from xml.etree import ElementTree
 
 from pypdf import PdfReader
-from pypdf.generic import ArrayObject, DictionaryObject
+from pypdf.generic import ArrayObject, DictionaryObject, NameObject
 
 from scripts.paper.scholarly import full_title
 
@@ -113,6 +115,29 @@ def scan_page_links(page, number):
         if "/StructParent" not in link or (action.get("/S") == "/GoTo" and "/SD" not in action):
             raise ValueError(f"Link lacks a structural parent or destination on page {number}")
     return len(links)
+
+
+def check_proceedings_furniture(page, number):
+    # LaTeX marks running heads and footers as artifacts. Leave the text positioning
+    # and font operators intact so pypdf can decode the selected text normally.
+    contents = page.get_contents()
+    scopes, operations = [], []
+    for operands, operator in contents.operations:
+        if operator in (b"BDC", b"BMC"):
+            scopes.append(str(operands[0]) == "/Artifact")
+        elif operator == b"EMC":
+            scopes.pop()
+        if operator not in (b"Tj", b"TJ", b"'", b'"', b"Do") or any(scopes):
+            operations.append((operands, operator))
+    furniture = copy(page)
+    contents.operations = operations
+    furniture[NameObject("/Contents")] = contents
+    if re.search(
+        r"\b(?:Publication\s+date\s*:|(?:Vol\.|Volume)\s*\d+\s*,\s*(?:No\.|Issue)\s*\d+)",
+        furniture.extract_text(),
+        re.I,
+    ):
+        raise ValueError(f"Academic page {number} contains ACM journal furniture")
 
 
 def check_semantics(nodes, edition):
@@ -238,6 +263,8 @@ def inspect_pdf(pdf, config, edition):
     for number, page in enumerate(reader.pages, 1):
         counts.update(scan_page_content(page, number))
         counts["links"] += scan_page_links(page, number)
+        if edition == "academic":
+            check_proceedings_furniture(page, number)
     if not counts["links"] or not counts["real"] or not counts["artifact"]:
         raise ValueError("Expected tagged content, links and layout artifacts")
     fonts = check_fonts(subprocess.check_output(["pdffonts", pdf], text=True, timeout=60), pdf.name)

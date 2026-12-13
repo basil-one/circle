@@ -13,7 +13,7 @@ from scripts.common.paper_editions import EDITIONS, ENGINES, filename
 from scripts.common.paper_editions import OUTPUT_DIRECTORY as OUTPUT
 from scripts.paper.accessibility import check_verapdf, inspect_pdf
 from scripts.paper.builder import CirclePDFBuilder
-from scripts.paper.check_editions import CAPABILITIES, run_capability
+from scripts.paper.check_editions import CAPABILITIES, report_paths, run_capability
 
 CONFIG = "scripts/plop.paper.config.yaml"
 TOOLS = {
@@ -96,6 +96,21 @@ def verify_preview(evidence, provenance, verified):
     )
 
 
+def invalidate_outputs(editions, evidence):
+    (evidence / "paper-review-report.json").unlink(missing_ok=True)
+    (OUTPUT / "paper-build-report.json").unlink(missing_ok=True)
+    for capability in CAPABILITIES:
+        (report,) = report_paths(capability, evidence)
+        report.unlink(missing_ok=True)
+    for edition in editions:
+        (OUTPUT / filename(edition)).unlink(missing_ok=True)
+        for suffix in ("provenance", "verapdf"):
+            (evidence / f"{edition}-{suffix}.json").unlink(missing_ok=True)
+        for capability in CAPABILITIES:
+            for report in report_paths(capability, evidence, edition):
+                report.unlink(missing_ok=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--edition", choices=(*EDITIONS, "both"), default="author")
@@ -108,13 +123,9 @@ def main():
     if args.verify_preview and args.edition != "both":
         parser.error("--verify-preview requires --edition both")
     editions = EDITIONS if args.edition == "both" else (args.edition,)
-    OUTPUT.mkdir(parents=True, exist_ok=True)
-    for edition in editions:
-        (OUTPUT / filename(edition)).unlink(missing_ok=True)
     evidence = OUTPUT / "evidence"
-    evidence.mkdir(exist_ok=True)
-    (evidence / "paper-review-report.json").unlink(missing_ok=True)
-    (OUTPUT / "paper-build-report.json").unlink(missing_ok=True)
+    evidence.mkdir(parents=True, exist_ok=True)
+    invalidate_outputs(editions, evidence)
     config = CirclePDFBuilder(CONFIG).config
     provenance = {
         "source_commit": first_line(["git", "rev-parse", "HEAD"]),
@@ -126,8 +137,6 @@ def main():
     }
     results, verified = {}, {}
     for edition in editions:
-        for suffix in ("provenance", "verapdf"):
-            (evidence / f"{edition}-{suffix}.json").unlink(missing_ok=True)
         try:
             verified[edition] = build_edition(edition, evidence, provenance, config)
             results[edition] = "passed"

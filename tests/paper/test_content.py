@@ -176,6 +176,7 @@ class PaperContentTests(unittest.TestCase):
             "© 2027 Copyright held by the owner/author(s).\n"
             "Hillside ISBN 978-1-941652-24-4\n"
             "https://doi.org/10.64346/PLoP2026p05\n"
+            "The text discusses ‘People &amp; Practices’ and Vol. 32, No. 4.\n"
         )
         metadata = {
             **self.builder.config["proceedings"],
@@ -188,10 +189,10 @@ class PaperContentTests(unittest.TestCase):
             verify_proceedings_metadata(Path("candidate.pdf"), metadata)
             for text, error in (
                 (first_page.replace("Self, USA", "Self"), "Self, USA"),
-                (first_page + "People &amp; Practices", "escaped entity"),
-                (first_page + "\fTrans., Vol. 32, No. 4, Article 13.", "journal metadata"),
-                (first_page + "\fTrans., Volume 19, Issue 2", "journal metadata"),
-                (first_page + "\fPublication date: April 2027.", "journal metadata"),
+                (
+                    first_page.replace("Strathmere Country", "Strathmere &amp; Country"),
+                    "Strathmere",
+                ),
             ):
                 with (
                     self.subTest(error=error, text=text),

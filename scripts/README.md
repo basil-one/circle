@@ -63,7 +63,9 @@ both rights notices, contents and illustrations are announced in order. Tab thro
 the contents and follow Acknowledgements and References, which have separate
 destinations. In the Academic PDF, read the title, author, abstract, classification,
 citation, correspondence and proceedings rights, then follow a citation to its
-reference. Listen for the right arrows in the classification and in both editions’
+reference. Review any other printed publication text for stray escapes or journal
+furniture. The build checks the configured metadata and tagged running furniture.
+Listen for the right arrows in the classification and in both editions’
 Leadership Lenses. Check that rules and repeated folios do not interrupt reading.
 Review reflow and page breaks visually in both PDFs.
 Machine validation covers PDF structure and automated PDF/UA requirements. Reader

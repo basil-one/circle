@@ -44,16 +44,23 @@ def read_report(path, expected):
         return unavailable(expected, error)
 
 
+def report_paths(capability, directory, edition=None):
+    if edition is None:
+        kind = "link" if capability == "links" else capability
+        return (directory / f"paper-{kind}-report.json",)
+    report = directory / f"paper-{capability}-{edition}.json"
+    return (report, report.with_suffix(".md")) if capability == "links" else (report,)
+
+
 def check_edition(capability, edition, directory):
     pdf = str(OUTPUT_DIRECTORY / filename(edition))
-    report = directory / f"paper-{capability}-{edition}.json"
-    summary = report.with_suffix(".md")
+    report, *summaries = report_paths(capability, directory, edition)
     args = [sys.executable, "-m", f"scripts.paper.check_{capability}"]
     if capability == "content":
         args.append("scripts/plop.paper.config.yaml")
     args.append(pdf)
     if capability == "links":
-        args.extend(("--json-report", str(report), "--report", str(summary)))
+        args.extend(("--json-report", str(report), "--report", str(summaries[0])))
     else:
         args.extend(("--report", str(report)))
     if capability != "rendering":
@@ -61,7 +68,7 @@ def check_edition(capability, edition, directory):
     print(f"Checking {edition} edition ({capability}).", flush=True)
     try:
         report.unlink(missing_ok=True)
-        if capability == "links":
+        for summary in summaries:
             summary.unlink(missing_ok=True)
         code = subprocess.run(args, check=False).returncode
     except OSError as error:
@@ -88,8 +95,7 @@ def summarize(results):
 
 
 def run_capability(capability, directory):
-    kind = "link" if capability == "links" else capability
-    report_path = directory / f"paper-{kind}-report.json"
+    (report_path,) = report_paths(capability, directory)
     report_path.unlink(missing_ok=True)
     evidence = summarize(
         {edition: check_edition(capability, edition, directory) for edition in EDITIONS}
