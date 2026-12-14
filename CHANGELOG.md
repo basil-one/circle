@@ -8,6 +8,10 @@ For licensing, see `LICENSE.md`.
 
 ## [Unreleased]
 
+### Changed
+
+- Select the Paper Preview source through GitHub Actions' branch or tag selection, with the exact commit verified and recorded automatically.
+
 ## [0.4.0] - 2026-12-14
 
 ### Added

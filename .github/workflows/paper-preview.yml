@@ -2,11 +2,6 @@ name: "Paper: Preview"
 
 on:
   workflow_dispatch:
-    inputs:
-      source_revision:
-        description: Full commit SHA to build and verify
-        required: true
-        type: string
 
 permissions:
   contents: read
@@ -17,19 +12,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - name: Validate source revision
-        env:
-          SOURCE_REVISION: ${{ inputs.source_revision }}
-        run: '[[ "$SOURCE_REVISION" =~ ^[0-9a-f]{40}$ ]]'
       - name: Checkout intended revision
         uses: actions/checkout@v5
         with:
-          ref: ${{ inputs.source_revision }}
+          ref: ${{ github.sha }}
           persist-credentials: false
       - name: Verify checked-out commit
-        env:
-          SOURCE_REVISION: ${{ inputs.source_revision }}
-        run: 'test "$(git rev-parse HEAD)" = "$SOURCE_REVISION"'
+        run: 'test "$(git rev-parse HEAD)" = "$GITHUB_SHA"'
       - name: Build and check both preview PDFs
         run: bash scripts/build-paper-pdf.sh --edition both --verify-preview
       - name: Upload PDF preview
