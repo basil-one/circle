@@ -8,6 +8,8 @@ For licensing, see `LICENSE.md`.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-14
+
 ### Added
 
 - Introduced an Academic Edition of the Circle3 paper using the modern ACM single-column template and PLoP proceedings metadata.
@@ -213,7 +215,8 @@ For licensing, see `LICENSE.md`.
 3. Fit: Do the Lenses belong in the submission, and is the framing clear for a PLoP/PLoPCon workshop?
 
 
-[Unreleased]: https://github.com/basil-one/circle/compare/v0.3.4...HEAD
+[Unreleased]: https://github.com/basil-one/circle/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/basil-one/circle/compare/v0.3.4...v0.4.0
 [0.3.4]: https://github.com/basil-one/circle/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/basil-one/circle/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/basil-one/circle/compare/v0.3.1...v0.3.2
