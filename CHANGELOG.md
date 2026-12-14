@@ -8,6 +8,8 @@ For licensing, see `LICENSE.md`.
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-14
+
 ### Changed
 
 - Select the Paper Preview source through GitHub Actions' branch or tag selection, with the exact commit verified and recorded automatically.
@@ -219,7 +221,8 @@ For licensing, see `LICENSE.md`.
 3. Fit: Do the Lenses belong in the submission, and is the framing clear for a PLoP/PLoPCon workshop?
 
 
-[Unreleased]: https://github.com/basil-one/circle/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/basil-one/circle/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/basil-one/circle/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/basil-one/circle/compare/v0.3.4...v0.4.0
 [0.3.4]: https://github.com/basil-one/circle/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/basil-one/circle/compare/v0.3.2...v0.3.3
