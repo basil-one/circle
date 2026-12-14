@@ -15,7 +15,7 @@ Use workflow filenames as capability IDs. A workflow with one substantive job us
 
 Production helpers live under `scripts/{common,site,paper,orchestration}/`; automated tests live under matching `tests/` domains. Browser test support stays under `tests/site/browser/`, while production route discovery and matrices live in `scripts/site/`. Shared link safety rules live in `scripts/common/`.
 
-Paper source content, configuration, and template live under `scripts/`. The shared Paper workflows and local development use `scripts/build-paper-pdf.sh` and `scripts/build-pdf.py`. Paper link dependency pins live at `scripts/paper/requirements-links.txt`.
+Paper source content, configuration, and template live under `scripts/`. The shared Paper workflows and local development use `scripts/build-paper-pdf.sh`. The implementation lives in `scripts/paper/builder.py`, also used by the `scripts/build-pdf.py` CLI. Paper's Python dependency pins live at `scripts/paper/requirements-links.txt`.
 
 ## Workflow conventions
 
@@ -62,4 +62,4 @@ Coherence Integrity protects repository organization and architectural relations
 
 Record notable outcomes under Unreleased in [CHANGELOG.md](../CHANGELOG.md) as work is merged. Preserve published entries.
 
-With human authorization, dispatch Release Publish from `main` with a stable version (`X.Y.Z`). Review and merge the changelog-only PR through the Quality Gate, approving its checks if requested. The workflow verifies the approved revision before tagging and publishing. Rerun the same version to resume an interrupted, unpublished release. See the [paper guide](../scripts/README.md#pdfs-and-interrupted-drafts) for PDF verification and draft recovery.
+With human authorization, dispatch Release Publish from `main` with a stable version (`X.Y.Z`). Review and merge the changelog-only PR through the Quality Gate, approving its checks if requested. The workflow verifies the approved revision before tagging and publishing. Rerun the same version to resume an interrupted, unpublished release. See the [paper guide](../scripts/README.md#reviewed-release-and-recovery) for PDF verification and draft recovery.

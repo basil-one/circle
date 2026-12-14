@@ -174,7 +174,7 @@ In a residential community facing longstanding disputes and guarded relationship
 - [Integrate the Conversation](/moves/integrate/){: data-ga-event="learn_more" data-ga-label="establish_to_integrate"} – When differing perspectives or tension begin to stall the Circle, integrative facilitation helps participants work through them.
 - [Reconcile the Intention](/moves/reconcile/){: data-ga-event="learn_more" data-ga-label="establish_to_reconcile"} – When emerging understanding needs to guide decisions beyond the Circle, reconciling a visible intention helps carry it forward.
 
-### [Fearless Change Patterns](https://fearlesschangepatterns.com){: data-ga-event="external_link" data-ga-label="establish_to_fearless_change"}
+### [Fearless Change Patterns](https://fearlesschangepatterns.com){: data-ga-event="external_link" data-ga-label="establish_to_fearless_change"}<!-- [@manns-rising-2005] -->
 
 These patterns offer complementary ways to invite participation, build support, and get started.
 

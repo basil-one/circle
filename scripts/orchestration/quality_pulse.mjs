@@ -393,6 +393,16 @@ function paperOutcome(job, result, link) {
     : result;
 }
 
+function editionDetails(editions, overall, link) {
+  const allowed = ['passed', 'failed', 'incomplete', ...(link ? ['advisory'] : [])];
+  const readings = ['author', 'academic'].map((edition) => editions?.[edition]);
+  if (!readings.every((value) => allowed.includes(value)) ||
+      ['failed', 'incomplete', 'advisory', 'passed'].find((value) => readings.includes(value)) !== overall) {
+    throw new Error('edition results missing or inconsistent');
+  }
+  return `Author edition: ${readings[0]}. Academic edition: ${readings[1]}.`;
+}
+
 async function paperResult(id, job, result, cycle) {
   if (!job || ['skipped', 'missing'].includes(result.state)) return result;
   const status = job.outputs?.status;
@@ -421,12 +431,13 @@ async function paperResult(id, job, result, cycle) {
           ? 'The report confirms a defect despite the job or validator outcome.'
           : undefined;
     }
+    const detail = editionDetails(report.editions, report.status, link);
     const findings = report.findings.slice(0, 3);
     const incomplete = report.findings.slice(3).find((finding) => /\bincomplete\b/i.test(finding));
     if (incomplete) findings.push(incomplete);
     return {
       ...outcome, artifactUrl,
-      detail: [outcome.detail, ...findings].filter(Boolean).join(' ')
+      detail: [outcome.detail, detail, ...findings].filter(Boolean).join(' ')
     };
   } catch (error) {
     return unavailable(outcome, `Validator report unavailable (${error.message}).`);
@@ -446,7 +457,8 @@ async function dimensionResult(id, job, cycle) {
     case 'paper-build-integrity':
       if (result.state === 'passed') {
         try {
-          return { ...result, ...await readArtifact(cycle, 'circle3-paper-preview', []) };
+          const { artifactUrl, files: [preview] } = await readArtifact(cycle, 'circle3-paper-preview', ['paper-build-report.json']);
+          return { ...result, artifactUrl, detail: editionDetails(preview.editions, 'passed', false) };
         } catch (error) {
           return unavailable(result, `PDF preview unavailable (${error.message}).`);
         }

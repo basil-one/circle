@@ -1,4 +1,3 @@
-import importlib.util
 import os
 import subprocess
 import sys
@@ -7,10 +6,9 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from scripts.paper import builder as BUILD_PDF
+
 ROOT = Path(__file__).resolve().parents[2]
-SPEC = importlib.util.spec_from_file_location("build_pdf", ROOT / "scripts/build-pdf.py")
-BUILD_PDF = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(BUILD_PDF)
 
 
 class CopyrightNoticeConfigTests(unittest.TestCase):
@@ -57,7 +55,8 @@ class CopyrightNoticeConfigTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "HTTPS URL"):
             self.builder._get_copyright_notice()
 
-    def test_notice_variables_are_injected_only_when_configured(self):
+    @patch.object(BUILD_PDF, "latex_citations", return_value="")
+    def test_notice_variables_are_injected_only_when_configured(self, _citations):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "preview.pdf"
             success = subprocess.CompletedProcess(["pandoc"], 0, b"", b"")
@@ -100,9 +99,14 @@ class CopyrightNoticeConfigTests(unittest.TestCase):
             temporary = Path(directory)
             fake_bin = temporary / "bin"
             fake_bin.mkdir()
-            for command in ("pandoc", "xelatex"):
+            for command in ("pandoc", "lualatex", "latexmk", "bibtex"):
                 executable = fake_bin / command
                 output = (
+                    'if [ "$2" = bibtex ]; then\n'
+                    '  printf \'%s\\n\' \'[{"id":"manns-rising-2005"},'
+                    '{"id":"snowden-boone-2007"},{"id":"whitelaw-2020"}]\'\n'
+                    "  exit 0\n"
+                    "fi\n"
                     "printf '%s\\n' 'deliberate generation failure' >&2\n"
                     if command == "pandoc"
                     else ""
@@ -119,11 +123,7 @@ class CopyrightNoticeConfigTests(unittest.TestCase):
             ):
                 (temporary / name).symlink_to(target, target_is_directory=True)
             config = temporary / "paper.yaml"
-            config_text = (ROOT / "scripts/plop.paper.config.yaml").read_text()
-            config.write_text(
-                config_text.replace("directory: assets/pdfs", f"directory: {output}"),
-                encoding="utf-8",
-            )
+            config.write_bytes((ROOT / "scripts/plop.paper.config.yaml").read_bytes())
             (temporary / "template.tex").write_text(
                 (ROOT / "scripts/template.tex").read_text(), encoding="utf-8"
             )
@@ -131,7 +131,13 @@ class CopyrightNoticeConfigTests(unittest.TestCase):
             environment["PATH"] = f"{fake_bin}{os.pathsep}{environment['PATH']}"
 
             result = subprocess.run(
-                [sys.executable, str(ROOT / "scripts/build-pdf.py"), str(config)],
+                [
+                    sys.executable,
+                    str(ROOT / "scripts/build-pdf.py"),
+                    str(config),
+                    "--output-directory",
+                    str(output),
+                ],
                 cwd=ROOT,
                 env=environment,
                 capture_output=True,
@@ -141,11 +147,12 @@ class CopyrightNoticeConfigTests(unittest.TestCase):
 
             self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
             self.assertIn("deliberate generation failure", result.stderr)
+            self.assertTrue(output.is_dir())
             self.assertFalse((output / "circle3-paper.pdf").exists())
 
     def test_template_places_only_configured_notice_in_existing_slot(self):
         template = (ROOT / "scripts/template.tex").read_text()
-        notice_block = template.split("$if(copyright_notice)$", 1)[1].split(r"\end{center}", 1)[0]
+        notice_block = template.split("$if(copyright_notice)$", 2)[2].split(r"\end{center}", 1)[0]
         self.assertIn(r"© $copyright_notice_year$ $copyright_notice_holder$\par", notice_block)
         self.assertIn(
             r"\href{$copyright_notice_license_url$}{$copyright_notice_license_name$}",
@@ -211,6 +218,17 @@ class PatternConfigurationTests(unittest.TestCase):
             str(ROOT / "scripts/plop.paper.config.yaml"), str(ROOT)
         )
 
+    def test_retired_settings_fail_when_loading_config(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config = Path(directory) / "paper.yaml"
+            for heading in ("output:", "pdf_engine: xelatex", "root_url: https://example.test"):
+                with self.subTest(heading=heading):
+                    config.write_text(heading + "\n")
+                    with self.assertLogs(BUILD_PDF.logger, level="ERROR") as messages:
+                        with self.assertRaises(SystemExit):
+                            BUILD_PDF.CirclePDFBuilder(str(config))
+                    self.assertIn("Unsupported configuration keys", messages.output[0])
+
     def test_site_path_normalization_keeps_local_routes_and_ignores_assets(self):
         self.assertEqual(
             self.builder._normalize_site_path("/moves/establish/index.html"),
@@ -257,6 +275,24 @@ class PaperMarkdownAssemblyTests(unittest.TestCase):
             str(ROOT / "scripts/plop.paper.config.yaml"), str(ROOT)
         )
 
+    def test_author_transport_uses_canonical_title_and_lualatex(self):
+        args = self.builder._build_pandoc_arguments(
+            ROOT / "scripts/template.tex", Path("candidate.pdf"), ""
+        )
+        self.assertIn("--pdf-engine-opt=-lualatex", args)
+        self.assertIn("title=Circle3 - Three Guiding Moves for Leading Difficult Change", args)
+        self.assertIn("framing_title=Circle3", args)
+        self.assertIn("framing_subtitle=Three Guiding Moves for Leading Difficult Change", args)
+
+    def test_author_requires_the_conclusion_illustration(self):
+        del self.builder.config["conclusion"]["image"]
+        with (
+            patch.object(self.builder, "_check_dependencies", return_value=True),
+            self.assertLogs(BUILD_PDF.logger, level="ERROR") as log,
+        ):
+            self.assertFalse(self.builder.build())
+        self.assertIn("conclusion.image", log.output[0])
+
     def test_markdown_and_toc_keep_anchor_collisions_and_section_order(self):
         markdown, toc = self.builder._build_markdown_for_pandoc(
             [],
@@ -267,25 +303,42 @@ class PaperMarkdownAssemblyTests(unittest.TestCase):
             intro_label="Introduction",
             intro_anchor="shared",
             include_intro_in_toc=True,
-            back_matter_markdown="References text",
-            back_matter_label="References",
-            back_matter_anchor="references",
+            back_matter_markdown="# Acknowledgements\n\nThanks.\n\n# References",
             include_back_matter_in_toc=True,
             discussion_title="Discussion",
             discussion_anchor="discussion",
-            discussion_image="",
+            discussion_image=self.builder.config["discussion"]["image"],
             discussion_main_markdown="Discussion text",
             conclusion_title="Conclusion",
             conclusion_anchor="conclusion",
-            conclusion_image="",
+            conclusion_image=self.builder.config["conclusion"]["image"],
             conclusion_main_markdown="Conclusion text",
         )
 
         anchors = [item["anchor"] for item in toc]
-        self.assertEqual(anchors, ["shared", "shared-2", "discussion", "conclusion", "references"])
+        self.assertEqual(
+            anchors,
+            ["shared", "shared-2", "discussion", "conclusion", "acknowledgements", "references"],
+        )
         self.assertLess(markdown.index("Introduction text"), markdown.index("Discussion text"))
         self.assertLess(markdown.index("Discussion text"), markdown.index("Conclusion text"))
-        self.assertLess(markdown.index("Conclusion text"), markdown.index("References text"))
+        self.assertLess(markdown.index("Conclusion text"), markdown.index("Thanks."))
+        self.assertLess(
+            markdown.index("Thanks."), markdown.index(r"\bibliography{circle3-references}")
+        )
+
+    def test_academic_builder_calls_the_proceedings_renderer(self):
+        metadata = self.builder.config["metadata"]
+        output = Path("candidate.pdf")
+        with patch("scripts.paper.academic.build") as render:
+            self.builder._build_academic("# Introduction", output)
+        markdown, variables, target = render.call_args.args
+        self.assertEqual((markdown, target), ("# Introduction", output))
+        self.assertEqual(variables["email"], metadata["email"])
+        self.assertEqual(
+            variables["title"], "Circle3 - Three Guiding Moves for Leading Difficult Change"
+        )
+        self.assertEqual(variables["short_title"], "Circle3")
 
 
 if __name__ == "__main__":

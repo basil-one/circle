@@ -154,13 +154,19 @@ test("footer navigation reaches the Moves and Lenses collection indexes", async 
   }
 });
 
-test("the published-paper page links to the current release artifact", async ({
+test("the published-paper page links to the single Author release asset", async ({
   page,
 }) => {
   await page.goto("/paper/");
-  const download = page.getByRole("link", { name: /download/i });
-  await expect(download).toBeVisible();
-  expect(await download.getAttribute("href")).toContain("circle3-paper.pdf");
+  const download = page.locator(
+    'main a[href^="https://github.com/basil-one/circle/releases/"][href$=".pdf"]',
+  );
+  await expect(download).toHaveCount(1);
+  await expect(download).toHaveText("Download the Circle3 paper (PDF)");
+  await expect(download).toHaveAttribute(
+    "href",
+    "https://github.com/basil-one/circle/releases/latest/download/circle3-paper.pdf",
+  );
 });
 
 test("site routes are generated as rendered pages", async () => {

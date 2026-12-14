@@ -25,3 +25,5 @@ __pycache__/
 
 # Generated paper PDF (built locally or by CI, published via GitHub Releases)
 assets/pdfs/*.pdf
+assets/pdfs/paper-build-report.json
+assets/pdfs/evidence/

@@ -1,13 +1,15 @@
 import importlib
 import json
+import os
 import sys
 import tempfile
 import unittest
+from collections import Counter
 from pathlib import Path
 from queue import Queue
 from unittest.mock import patch
 
-from pypdf import PdfWriter
+from pypdf import PdfReader, PdfWriter
 from pypdf.generic import (
     ArrayObject,
     DecodedStreamObject,
@@ -21,6 +23,61 @@ from pypdf.generic import (
 
 ROOT = Path(__file__).resolve().parents[2]
 links = importlib.import_module("scripts.paper.check_links")
+
+
+@unittest.skipUnless(
+    os.environ.get("PAPER_AUTHOR_PDF_PATH") and os.environ.get("PAPER_ACADEMIC_PDF_PATH"),
+    "requires same-cycle PDFs",
+)
+class ActualScholarlyLinksTests(unittest.TestCase):
+    def test_generated_pdfs_have_keyed_citation_targets_and_language(self):
+        expected = {
+            "cite.manns-rising-2005": 3,
+            "cite.snowden-boone-2007": 1,
+            "cite.whitelaw-2020": 2,
+        }
+        for edition in ("author", "academic"):
+            with self.subTest(edition=edition):
+                reader = PdfReader(os.environ[f"PAPER_{edition.upper()}_PDF_PATH"])
+                self.assertEqual(reader.root_object["/Lang"], "en")
+                references = reader.named_destinations["references"]
+                reference_page = reader.get_destination_page_number(references)
+                targets = Counter()
+                for page in reader.pages:
+                    for reference in page.get("/Annots", []):
+                        action = reference.get_object().get("/A", {})
+                        destination = action.get("/D")
+                        if action.get("/S") == "/GoTo" and isinstance(destination, str):
+                            if destination.startswith("cite."):
+                                targets[destination] += 1
+                self.assertEqual(targets, expected)
+                for destination in targets:
+                    entry = reader.named_destinations[destination]
+                    self.assertEqual(reader.get_destination_page_number(entry), reference_page)
+
+
+@unittest.skipUnless(os.environ.get("PAPER_AUTHOR_PDF_PATH"), "requires same-cycle Author PDF")
+class ActualAuthorLinksTests(unittest.TestCase):
+    def test_back_matter_toc_links_resolve_to_distinct_destinations(self):
+        label, toc, routes, site_url, _, anchors, _, _ = links.paper_expectations(
+            ROOT / "scripts/plop.paper.config.yaml"
+        )
+        inspection = links.PDFLinkInspection(
+            Path(os.environ["PAPER_AUTHOR_PDF_PATH"]), label, toc, routes, site_url, anchors
+        )
+        index = inspection.toc_start
+        self.assertGreaterEqual(index, 0)
+        inspection.scan_page(index, inspection.reader.pages[index])
+        for anchor, heading in (
+            ("acknowledgements", "Acknowledgements"),
+            ("references", "References"),
+        ):
+            page = inspection.reader.get_destination_page_number(inspection.named[anchor]) + 1
+            self.assertCountEqual(inspection.toc_labels.get(anchor, []), [heading, str(page)])
+        self.assertNotEqual(
+            inspection.named["acknowledgements"].dest_array,
+            inspection.named["references"].dest_array,
+        )
 
 
 class PaperLinkTests(unittest.TestCase):
@@ -273,6 +330,7 @@ class PaperLinkTests(unittest.TestCase):
         config_path.write_text(config)
         _, toc, *_ = links.paper_expectations(config_path)
         self.assertNotIn("abstract", toc)
+        self.assertNotIn("acknowledgements", toc)
         self.assertNotIn("references", toc)
         self.assertIn("intro-heading", toc)
 
@@ -290,7 +348,7 @@ class PaperLinkTests(unittest.TestCase):
         )
         config_path = Path(self.directory.name) / "paper.yaml"
         config_path.write_text(config)
-        _, toc, routes, _, _, anchors, _ = links.paper_expectations(config_path)
+        _, toc, routes, _, _, anchors, _, _ = links.paper_expectations(config_path)
         self.assertIn("abstract-2", toc)
         self.assertIn(routes["/moves/establish/"], anchors)
         self.assertIn("section-three-guiding-moves", anchors)
@@ -318,6 +376,7 @@ class PaperLinkTests(unittest.TestCase):
             "https://circle.basil.one",
             {},
             {"target"},
+            None,
             None,
         )
         with patch.object(links, "paper_expectations", return_value=expected):
@@ -350,6 +409,7 @@ class PaperLinkTests(unittest.TestCase):
             {},
             {"target"},
             None,
+            None,
         )
         with patch.object(links, "paper_expectations", return_value=expected):
             for category in ("uncertain", "unavailable"):
@@ -370,6 +430,7 @@ class PaperLinkTests(unittest.TestCase):
             "https://circle.basil.one",
             {},
             {"target"},
+            None,
             None,
         )
         inspected = (
@@ -412,6 +473,7 @@ class PaperLinkTests(unittest.TestCase):
                 {},
                 {"target"},
                 None,
+                None,
             ),
         ):
             report, state, _ = links.audit(self.path, Path("unused"), check_network=False)
@@ -429,6 +491,7 @@ class PaperLinkTests(unittest.TestCase):
                 "https://circle.basil.one",
                 {},
                 {"target"},
+                None,
                 None,
             ),
         ):
@@ -513,6 +576,7 @@ class PaperLinkTests(unittest.TestCase):
             "https://circle.basil.one",
             {},
             {"target"},
+            None,
             None,
         )
         with patch.object(links, "paper_expectations", return_value=expected):

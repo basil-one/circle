@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import argparse
-import importlib.util
 import json
 import multiprocessing
 import queue
@@ -27,20 +26,18 @@ from pypdf.generic import (
 )
 
 from scripts.common.link_safety import check_external, same_site
+from scripts.paper.builder import CirclePDFBuilder
+from scripts.paper.scholarly import CITATION
 
 ROOT = Path(__file__).resolve().parents[2]
 
 
 def paper_expectations(config: Path):
-    spec = importlib.util.spec_from_file_location("build_pdf", ROOT / "scripts/build-pdf.py")
-    builder_module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(builder_module)
-    builder = builder_module.CirclePDFBuilder(str(config), str(ROOT))
+    builder = CirclePDFBuilder(str(config), str(ROOT))
     data = builder.config
-    framing = data["framing"]
     abstract_label, abstract, include_abstract = builder._get_framing_abstract_toc_settings()
     intro_text, intro_label, intro_anchor, include_intro = builder._get_body_intro()
-    back_text, back_label, back_anchor, include_back = builder._get_body_back_matter()
+    back_text, include_back = builder._get_body_back_matter()
     discussion_title, discussion_anchor = builder._get_discussion_meta()
     conclusion_title, conclusion_anchor = builder._get_conclusion_meta()
     (
@@ -48,7 +45,7 @@ def paper_expectations(config: Path):
         intro_anchor,
         discussion_anchor,
         conclusion_anchor,
-        back_anchor,
+        back_sections,
         core,
         appendix,
         routes,
@@ -60,7 +57,6 @@ def paper_expectations(config: Path):
         discussion_anchor,
         conclusion_anchor,
         back_text,
-        back_anchor,
     )
     toc = {abstract: abstract_label} if include_abstract and abstract_label and abstract else {}
     if intro_text.strip() and include_intro and intro_label:
@@ -74,10 +70,8 @@ def paper_expectations(config: Path):
             discussion_anchor,
             conclusion_title,
             conclusion_anchor,
-            back_text.strip(),
+            back_sections,
             include_back,
-            back_label,
-            back_anchor,
         )
     )
     anchors = {section["anchor"] for section in sections}
@@ -85,16 +79,22 @@ def paper_expectations(config: Path):
     anchors.update((abstract, discussion_anchor, conclusion_anchor))
     if intro_text.strip():
         anchors.add(intro_anchor)
-    if back_text.strip():
-        anchors.add(back_anchor)
+    anchors.update(section["anchor"] for section in back_sections)
     source_links = _source_expectations(builder, sections, routes)
+    proceedings = data["proceedings"]
+    pending_doi = (
+        f"https://doi.org/{proceedings['doi']}"
+        if builder._parse_bool(proceedings.get("doi_registration_pending"), default=False)
+        else None
+    )
     return (
-        framing["toc_label"],
+        builder._require_config_str("framing", "toc_label"),
         toc,
         routes,
         builder._get_root_url(),
         source_links,
         anchors,
+        pending_doi,
         builder._normalize_site_path,
     )
 
@@ -103,7 +103,7 @@ def _source_expectations(builder, sections, routes):
     source_links = {}
     for section in sections:
         for pattern in section["patterns"]:
-            targets = set()
+            targets = {("internal", f"cite.{key}") for key in CITATION.findall(pattern["body"])}
             for match in re.finditer(r"(?<!!)\[([^\]]+)\]\(([^)]+)\)", pattern["body"]):
                 raw = match.group(2).strip().split()
                 if not raw:
@@ -254,12 +254,15 @@ class PDFLinkInspection:
         self.anchors = anchors
         self.internal_count, self.page_links = 0, []
         toc_pages = [
-            i for i, page in enumerate(self.reader.pages) if toc_label in page.extract_text()
+            i
+            for i, page in enumerate(self.reader.pages)
+            if toc_label and toc_label in page.extract_text()
         ]
-        if len(toc_pages) != 1:
+        if toc_label and len(toc_pages) != 1:
             self.issues.append(
                 f"Table of contents label {toc_label!r} found on {len(toc_pages)} pages"
             )
+        self.shared_pages = not toc_label
         self.toc_start = toc_pages[0] if len(toc_pages) == 1 else -1
         positions = self.anchor_positions()
         self.toc_end = min(
@@ -341,7 +344,7 @@ class PDFLinkInspection:
                 (pos for pos in positions.values() if pos is not None and pos > start),
                 default=len(self.reader.pages),
             )
-            observed = set().union(*self.page_links[start:end])
+            observed = set().union(*self.page_links[start : end + self.shared_pages])
             for kind, target in sorted(targets - observed):
                 self.issues.append(f"Source {anchor!r}: {kind} link to {target!r} is missing")
 
@@ -424,13 +427,13 @@ def bounded_external(url: str, timeout: float):
     return result
 
 
-def audit(path: Path, config: Path, check_network=True, checker=bounded_external):
-    label, toc, routes, site_url, source_links, anchors, normalize_route = paper_expectations(
-        config
-    )
-    issues, sources, named_count, internal_count, outline_count = inspect_pdf(
-        path, label, toc, routes, site_url, source_links, anchors, normalize_route
-    )
+def proceedings_doi_result(url, result, pending_doi):
+    if url == pending_doi and result[1].startswith("HTTP 404 "):
+        return "uncertain", "DOI registration pending proceedings publication (HTTP 404)"
+    return result
+
+
+def check_destinations(sources, check_network, checker, pending_doi):
     results = {}
     deadline = time.monotonic() + 120
     for url in sorted(sources):
@@ -441,9 +444,27 @@ def audit(path: Path, config: Path, check_network=True, checker=bounded_external
             results[url] = ("unavailable", "overall network time budget exhausted before check")
         else:
             try:
-                results[url] = checker(url, min(20, remaining))
+                result = checker(url, min(20, remaining))
+                results[url] = proceedings_doi_result(url, result, pending_doi)
             except Exception as error:
                 results[url] = ("unavailable", f"network checker failed: {error}")
+    return results
+
+
+def audit(
+    path: Path, config: Path, check_network=True, checker=bounded_external, *, edition="author"
+):
+    label, toc, routes, site_url, source_links, anchors, pending_doi, normalize_route = (
+        paper_expectations(config)
+    )
+    if edition == "academic":
+        label, toc = None, {}
+    issues, sources, named_count, internal_count, outline_count = inspect_pdf(
+        path, label, toc, routes, site_url, source_links, anchors, normalize_route
+    )
+    results = check_destinations(
+        sources, check_network, checker, pending_doi if edition == "academic" else None
+    )
     broken = [url for url, (category, _) in results.items() if category == "likely broken"]
     uncertain = [url for url, (category, _) in results.items() if category == "uncertain"]
     unavailable = [
@@ -519,9 +540,12 @@ def main():
     parser.add_argument("--json-report", type=Path)
     parser.add_argument("--status-file", type=Path)
     parser.add_argument("--skip-external", action="store_true")
+    parser.add_argument("--edition", choices=("author", "academic"), default="author")
     args = parser.parse_args()
     try:
-        report, state, findings = audit(args.pdf, args.config, not args.skip_external)
+        report, state, findings = audit(
+            args.pdf, args.config, not args.skip_external, edition=args.edition
+        )
     except Exception as error:
         findings = [f"Audit unavailable: {error}; inspect the job and rerun."]
         report, state = (
