@@ -32,10 +32,14 @@ refreshing the shell-pinned tools or the vendored ACM sources.
 | Author | `assets/pdfs/circle3-paper.pdf` | Public Paper download through GitHub Releases |
 | Academic | `assets/pdfs/5-basil.pdf` | On-demand preview artifact for review and approval |
 
-[Paper Preview](../.github/workflows/paper-preview.yml) requires the full source
-commit SHA and verifies the checkout before building. Select a workflow ref that
-contains the current preview workflow. It runs Content, Link and Rendering
-Integrity on the exact verified outputs before uploading the
+[Paper Preview](../.github/workflows/paper-preview.yml) uses the branch or tag
+selected when you choose **Run workflow** in GitHub Actions. Select a ref that
+contains this version of the workflow. If a release tag is unavailable in the
+picker, use `gh workflow run paper-preview.yml --ref <release-tag>`.
+GitHub records the commit SHA at dispatch. The workflow checks out that SHA and
+verifies it before building, so later changes to the branch or tag cannot change
+the preview's source. It runs Content, Link and Rendering Integrity on the exact
+verified outputs before uploading the
 `circle3-paper-preview` artifact. The artifact contains both PDFs, the detailed
 reports and `evidence/paper-review-report.json`, which ties the checks to the
 source SHA and each PDF's SHA-256. A link advisory remains visible in the report.
