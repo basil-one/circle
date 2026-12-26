@@ -97,7 +97,8 @@ and Quality Pulse verify the public Author release identity, downloads and parit
 in `scripts/content/`, `_moves/` and `_lenses/`. Its title and subtitle
 appear separately on the illustrated cover and together in the document title.
 The title alone is the ACM running title. `framing` describes the Author
-presentation and `proceedings` supplies Academic publication metadata.
+presentation and `proceedings` supplies Academic publication metadata, including the author's ORCID iD. The
+Academic build uses ACM's native author-name ORCID link and verifies its PDF target.
 The Author TOC flags control printed entries and preserve section destinations.
 The YAML subset reader handles both this configuration and Markdown front matter.
 
