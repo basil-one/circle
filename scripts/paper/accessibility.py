@@ -117,6 +117,17 @@ def scan_page_links(page, number):
     return len(links)
 
 
+def check_author_orcid(page, orcid, edition):
+    expected = f"https://orcid.org/{orcid}"
+    urls = {
+        annotation.get_object().get("/A", {}).get("/URI")
+        for annotation in page.get("/Annots", [])
+        if annotation.get_object().get("/Subtype") == "/Link"
+    }
+    if (expected in urls) != (edition == "academic"):
+        raise ValueError(f"Incorrect {edition} first-page ORCID link: {expected}")
+
+
 def check_proceedings_furniture(page, number):
     # LaTeX marks running heads and footers as artifacts. Leave the text positioning
     # and font operators intact so pypdf can decode the selected text normally.
@@ -259,6 +270,7 @@ def inspect_pdf(pdf, config, edition):
         raise ValueError(f"{pdf.name} must have pages and an outline")
     roles = check_semantics(list(structure_nodes(root["/StructTreeRoot"]["/K"])), edition)
     check_metadata(reader, config, edition)
+    check_author_orcid(reader.pages[0], config["proceedings"]["orcid"], edition)
     counts = Counter()
     for number, page in enumerate(reader.pages, 1):
         counts.update(scan_page_content(page, number))

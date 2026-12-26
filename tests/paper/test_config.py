@@ -335,6 +335,8 @@ class PaperMarkdownAssemblyTests(unittest.TestCase):
         markdown, variables, target = render.call_args.args
         self.assertEqual((markdown, target), ("# Introduction", output))
         self.assertEqual(variables["email"], metadata["email"])
+        self.assertEqual(variables["orcid"], self.builder.config["proceedings"]["orcid"])
+        self.assertEqual(variables["orcid"], "0009-0002-3118-2145")
         self.assertEqual(
             variables["title"], "Circle3 - Three Guiding Moves for Leading Difficult Change"
         )

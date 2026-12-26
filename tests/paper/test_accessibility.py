@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 from pypdf import PdfReader, PdfWriter
+from pypdf.annotations import Link
 from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
 from scripts.paper import accessibility, build
@@ -93,6 +94,27 @@ class PDFValidationTests(unittest.TestCase):
             with self.subTest(property=source), self.assertRaisesRegex(ValueError, "XMP property"):
                 metadata.get_data.return_value = xml.replace(source, other).encode()
                 accessibility.check_metadata(reader, config, "author")
+
+    def test_author_orcid_link_is_required_only_in_the_academic_edition(self):
+        orcid = "0009-0002-3118-2145"
+        expected = f"https://orcid.org/{orcid}"
+        for url, edition, valid in (
+            (expected, "academic", True),
+            (None, "academic", False),
+            ("https://orcid.org/0000-0000-0000-0000", "academic", False),
+            (None, "author", True),
+            (expected, "author", False),
+        ):
+            with self.subTest(url=url, edition=edition):
+                writer = PdfWriter()
+                page = writer.add_blank_page(612, 792)
+                if url:
+                    writer.add_annotation(0, Link(rect=(50, 500, 150, 510), url=url))
+                if valid:
+                    accessibility.check_author_orcid(page, orcid, edition)
+                else:
+                    with self.assertRaisesRegex(ValueError, "first-page ORCID link"):
+                        accessibility.check_author_orcid(page, orcid, edition)
 
     def test_type_3_is_rejected_even_with_unicode_mapping(self):
         report = "Font report header\n------------------\nExample Type 3 Custom yes yes yes 1 0\n"

@@ -8,6 +8,10 @@ For licensing, see `LICENSE.md`.
 
 ## [Unreleased]
 
+### Added
+
+- Associate the Academic Edition author with his ORCID iD using the native ACM author link.
+
 ## [0.4.1] - 2026-12-14
 
 ### Changed
