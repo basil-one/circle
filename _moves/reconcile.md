@@ -107,7 +107,7 @@ Fragmented learning journeys were one of the driving factors behind the Transfor
 
 ### Community governance
 
-Boards and residents used shared agreements and governing principles to work through differing interpretations of longstanding issues. Returning to a visible reference, and allowing those affected to help shape its meaning, supported clearer decisions, improved budgets, and progress on disputes that had previously fragmented the community.
+In a residential community, rules had accumulated and grown increasingly complex over time. A comprehensive review engaged the wider community in intentional dialogue about what the rules were meant to accomplish and how they should apply. Through this process, the rules were reduced from eighteen pages to five. The value was not simply a shorter document, but the shared understanding developed through its reconciliation. The revised rules proved durable and were periodically revisited in subsequent years.
 
 ## Key Characteristics
 
