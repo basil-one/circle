@@ -99,7 +99,7 @@ As circumstances change, they can revisit and revise the intention together, pre
 
 ### Leadership and organizational alignment
 
-Groups facing strategic and organizational change returned to charters, principles, and working agreements as shared references. Rather than settling for sign-off, participants challenged the wording, surfaced objections, and worked out what the intention meant in their own roles. Co-authoring these references created a shared center of focus for decisions across teams and helped prevent apparent agreement from dissolving after meetings.
+Agile teams and departmental leadership groups used working agreements and guiding principles to shape collaboration within teams and across departments. Agile teams also used Definitions of Done to establish shared criteria for completed work. Without intentional reconciliation, interpretations of these references drifted, contributing to friction, unnecessary rework, and unpredictable variation. Rather than simply reaffirming existing agreements, participants revisited them together, questioned their meaning, surfaced differences, and explored their practical implications. Periodically repeating this intervention helped reduce fragmentation and sustain coherence as circumstances evolved.
 
 ### Transformation Dojo and InnerSource communities
 
