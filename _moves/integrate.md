@@ -97,7 +97,7 @@ Over time, the group becomes better able to work through tensions and adapt as c
 
 ### Enterprise transformation and platform engineering
 
-In cross-functional technology change, architects, engineers, managers, and delivery teams often interpreted the same impediments differently. Integrative facilitation interrupted unproductive exchanges, surfaced tensions and missing perspectives, and helped groups focus on what was actually blocking progress. This was instrumental in unlocking modernization and cloud operations changes that had stalled despite repeated planning efforts. The missing ingredient was often not another technical plan, but integrating what different people knew.
+In cross-functional technology transformations, architects, engineers, managers, and delivery teams often operated from differing and sometimes mistaken assumptions about what was impeding progress. Yet when conversations became tense, participants tended to talk past one another, bypass difficult questions, dominate the discussion, or withdraw. Integrative facilitation helped groups stay with these tensions long enough to bring missing perspectives into the conversation and examine their underlying assumptions. This was instrumental in unlocking modernization and cloud operations changes that had stalled despite repeated planning efforts. The missing ingredient was often not another technical plan, but integrating what different people knew.
 
 ### Transformation Dojo and InnerSource communities
 
@@ -105,7 +105,7 @@ Circle conversations worked with the obstacles participants brought from their o
 
 ### Community governance
 
-In residential governance settings, long-running disputes had left people guarded and conversations polarized. Integrative dialogue created opportunities to name tensions, hear from residents affected by decisions, and move beyond entrenched positions. This helped restore relationships and make progress on issues—including budgets and unresolved disputes—that formal proceedings alone had not settled.
+In residential community governance, longstanding disputes had reinforced divergent narratives, distrust, and personalized blame. Participants brought differing values, priorities, and experiences to conversations, often interpreting one another's actions through established narratives. As exchanges became emotionally charged, some residents withdrew, leaving disproportionate influence with those who remained most active. Integrative facilitation helped separate governance issues from judgments about individuals, make differences in perspective and values discussable, and create space for residents who had become reluctant to participate. This helped restore relationships and make progress on issues—including budgets and unresolved disputes—that formal proceedings alone had not settled.
 
 ## Key Characteristics
 
