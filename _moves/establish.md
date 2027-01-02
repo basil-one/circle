@@ -79,9 +79,12 @@ Create a small, recurring conversational nucleus where people with different per
 - Meet **weekly at a consistent time** and keep the core intentionally small (three to seven regular participants).
   - Mechanism: cadence builds relational memory; small size preserves candor, accountability, and depth.
   - Effect: shared language and trust accumulate fast enough to influence live change decisions.
-- Involve sponsors lightly at first and invite additional participants selectively when learning or progress requires it.
-  - Mechanism: visible sponsorship provides legitimacy while selective participation protects conversational quality.
-  - Effect: insights can spread outward without collapsing the core space.
+- Involve sponsors lightly at first.
+  - Mechanism: visible sponsorship provides legitimacy without allowing formal authority to dominate the conversation.
+  - Effect: the Circle gains organizational support while preserving openness and candor.
+- Invite additional participants selectively when learning or progress requires it.
+  - Mechanism: selective participation brings in needed perspectives while protecting conversational quality.
+  - Effect: understanding expands and insights spread outward without collapsing the core space.
 
 A bounded experiment can lower the barrier to starting: try four weekly conversations, then decide together whether the Circle should continue, adapt, or conclude.
 
@@ -155,7 +158,7 @@ In a residential community facing longstanding disputes and guarded relationship
 
 *Description*: If the Circle becomes disconnected from the broader system, insights fail to spread and the Circle loses its coherence role.
 
-*Mitigation*: Encourage participants to share insights outside the Circle and connect with relevant stakeholders.
+*Mitigation*: Encourage participants to share insights outside the Circle and connect with relevant stakeholders (see Bridge-Builder under Related Patterns).
 
 ### Premature Formalization
 
@@ -182,6 +185,7 @@ These patterns offer complementary ways to invite participation, build support, 
 - *Study Group*: When people need a low-pressure way to begin learning together, gather around a shared question.
 - *Go-To Person*: When an obstacle calls for knowledge or influence beyond the nucleus, connect with someone who can help unblock it.
 - *Future Commitment*: When people hesitate to join an open-ended effort, invite a specific next commitment.
+- *Bridge-Builder*: When the Circle risks becoming isolated, build connections across organizational boundaries.
 
 ## Explore in Your Context
 

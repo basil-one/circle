@@ -8,6 +8,10 @@ For licensing, see `LICENSE.md`.
 
 ## [Unreleased]
 
+### Changed
+
+- Clarified sponsor involvement and selective participation in Establish the Circle and connected organizational isolation to the Fearless Change Bridge-Builder pattern.
+
 ## [0.4.2] - 2026-12-26
 
 ### Added
