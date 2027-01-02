@@ -105,7 +105,7 @@ Circle conversations worked with the obstacles participants brought from their o
 
 ### Community governance
 
-In residential governance settings, long-running disputes had left people guarded and conversations polarized. Integrative dialogue created opportunities to name tensions, hear from residents affected by decisions, and move beyond entrenched positions. This helped restore relationships and make progress on issues—including budgets and unresolved disputes—that formal proceedings alone had not settled.
+In residential community governance, longstanding disputes had reinforced divergent narratives, distrust, and personalized blame. Participants brought differing values, priorities, and experiences to conversations, often interpreting one another's actions through established narratives. As exchanges became emotionally charged, some residents withdrew, leaving disproportionate influence with those who remained most active. Integrative facilitation helped separate governance issues from judgments about individuals, make differences in perspective and values discussable, and create space for residents who had become reluctant to participate. This helped restore relationships and make progress on issues—including budgets and unresolved disputes—that formal proceedings alone had not settled.
 
 ## Key Characteristics
 
