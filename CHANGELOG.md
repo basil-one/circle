@@ -11,6 +11,7 @@ For licensing, see `LICENSE.md`.
 ### Changed
 
 - Clarified sponsor involvement and selective participation in Establish the Circle and connected organizational isolation to the Fearless Change Bridge-Builder pattern.
+- Strengthened the experiential grounding of Known Uses for Integrate the Conversation and Reconcile the Intention, making the lived struggles, interventions, and outcomes more recognizable.
 
 ## [0.4.2] - 2026-12-26
 
