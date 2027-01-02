@@ -103,7 +103,7 @@ Agile teams and departmental leadership groups used working agreements and guidi
 
 ### Transformation Dojo and InnerSource communities
 
-Shared missions, principles, and learning paths took hold as practitioners connected them to the realities of their work. Through recurring dialogue, participants interpreted, challenged, and helped shape those visible references rather than passively accepting prescribed training. The result was a learning practice that could adapt to local needs while keeping a coherent direction across departments.
+Fragmented learning journeys were one of the driving factors behind the Transformation Dojo. Practitioners learning Kubernetes, even within the same team, sometimes developed differing understandings of its terminology and practices. Similarly, people across InnerSource communities interpreted the same principles and patterns differently. Shared learning pathways, principles, and patterns provided common references around which participants could reconcile their understanding through dialogue, practical application, and collaborative review. This helped groups translate learning into more coherent practices, reducing friction and unnecessary rework. In InnerSource communities, it also helped technical contributions flow more readily.
 
 ### Community governance
 
